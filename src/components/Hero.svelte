@@ -8,8 +8,12 @@
   import GitHubMark from './GitHubMark.svelte'
   import { REPO } from '../site'
 
+  let hero: HTMLElement
   let canvas: HTMLCanvasElement
   let live = $state(false)
+
+  // portrait screens crop toward the face
+  const focus = (): [number, number] => (innerWidth / innerHeight < 0.9 ? [0.88, 0.3] : [0.62, 0.3])
 
   $effect(() => {
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -20,20 +24,40 @@
       ],
       aspect: 2915 / 1536,
       mask,
-      focus: [0.62, 0.3],
+      focus,
       reduced: () => motion.matches,
       onready: () => (live = true),
       onlost: () => (live = false),
     })
   })
+
+  // scroll progress drives the contraction in css, the page itself scrolls normally
+  $effect(() => {
+    const motion = matchMedia('(prefers-reduced-motion: reduce)')
+    let raf = 0
+    const update = () => {
+      raf = 0
+      const p = motion.matches ? 0 : Math.min(1, Math.max(0, scrollY / (hero.offsetHeight * 0.9)))
+      hero.style.setProperty('--p', p.toFixed(4))
+    }
+    const onscroll = () => (raf ||= requestAnimationFrame(update))
+    update()
+    addEventListener('scroll', onscroll, { passive: true })
+    addEventListener('resize', onscroll)
+    return () => {
+      cancelAnimationFrame(raf)
+      removeEventListener('scroll', onscroll)
+      removeEventListener('resize', onscroll)
+    }
+  })
 </script>
 
-<section class="hero">
+<section class="hero" bind:this={hero}>
   <div class="art">
     <img
       src={bannerSmall}
       srcset="{bannerSmall} 1600w, {banner} 2915w"
-      sizes="(max-width: 720px) 135vw, 106vw"
+      sizes="(max-aspect-ratio: 9/10) 240vh, 100vw"
       alt="A girl with long white hair that dissolves into a galaxy"
       fetchpriority="high"
     />
@@ -50,22 +74,34 @@
       </Button>
     </div>
   </div>
+  <a class="scroll" href="#features" aria-label="Scroll to features">
+    <span class="wheel" aria-hidden="true"></span>
+  </a>
 </section>
 
 <style>
   .hero {
+    --p: 0;
     position: relative;
-    height: min(100svh, 56vw);
-    min-height: 520px;
-    overflow: hidden;
+    height: 100vh;
+    height: 100svh;
+    min-height: 480px;
   }
-  .art,
+  .art {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    clip-path: inset(calc(var(--p) * 7%) calc(var(--p) * 5%) round calc(var(--p) * 32px));
+    transform: translateY(calc(var(--p) * 6%));
+    will-change: clip-path, transform;
+  }
   img,
   canvas {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
+    transform: scale(calc(1 + var(--p) * 0.08));
   }
   img {
     object-fit: cover;
@@ -85,6 +121,7 @@
     background:
       linear-gradient(0deg, var(--bg) 0%, var(--overlay) 30%, transparent 55%),
       linear-gradient(90deg, var(--scrim) 0%, transparent 50%);
+    opacity: calc(1 - var(--p) * 0.6);
     pointer-events: none;
   }
   .copy {
@@ -94,7 +131,9 @@
     bottom: 0;
     max-width: 1120px;
     margin: 0 auto;
-    padding: 0 var(--sp-5) clamp(var(--sp-6), 6vw, 72px);
+    padding: 0 var(--sp-5) clamp(96px, 12vh, 140px);
+    opacity: calc(1 - var(--p) * 1.8);
+    transform: translateY(calc(var(--p) * -60px));
   }
   h1 {
     display: flex;
@@ -105,6 +144,7 @@
     font-weight: 600;
     letter-spacing: 0.02em;
     line-height: 1;
+    text-shadow: 0 2px 24px var(--bg);
   }
   p {
     max-width: 30em;
@@ -113,9 +153,6 @@
     font-size: var(--fs-lg);
     line-height: 1.5;
     text-shadow: 0 1px 12px var(--bg);
-  }
-  h1 {
-    text-shadow: 0 2px 24px var(--bg);
   }
   .cta {
     display: flex;
@@ -131,30 +168,73 @@
     align-items: center;
     gap: var(--sp-2);
   }
+  .scroll {
+    position: absolute;
+    left: 50%;
+    bottom: max(var(--sp-5), env(safe-area-inset-bottom));
+    display: grid;
+    place-items: start center;
+    width: 26px;
+    height: 40px;
+    margin-left: -13px;
+    padding-top: 8px;
+    border: 1.5px solid var(--text-muted);
+    border-radius: 13px;
+    opacity: calc(0.8 - var(--p) * 5);
+    transition: border-color var(--dur) var(--ease);
+  }
+  .scroll:hover {
+    border-color: var(--text);
+  }
+  .wheel {
+    width: 3px;
+    height: 7px;
+    border-radius: 2px;
+    background: var(--text);
+    animation: wheel 1.8s var(--ease) infinite;
+  }
+  @keyframes wheel {
+    0% {
+      transform: translateY(0);
+      opacity: 0;
+    }
+    25% {
+      opacity: 1;
+    }
+    70% {
+      transform: translateY(12px);
+      opacity: 0;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
 
   @media (max-width: 720px) {
-    .hero {
-      height: auto;
-      min-height: 0;
-    }
-    .art {
-      position: relative;
-      height: 68vw;
-      min-height: 260px;
-    }
     .fade {
-      background: linear-gradient(0deg, var(--bg) 0%, transparent 30%);
+      background: linear-gradient(0deg, var(--bg) 0%, var(--overlay) 38%, transparent 62%);
     }
     .copy {
-      position: relative;
-      margin-top: calc(-1 * var(--sp-5));
-      padding: 0 var(--sp-4) var(--sp-6);
+      padding: 0 var(--sp-4) 104px;
+    }
+    h1 {
+      font-size: 2.4rem;
     }
     p {
       font-size: var(--fs-md);
     }
     .cta :global(.btn) {
       flex: 1;
+    }
+  }
+  @media (max-aspect-ratio: 9/10) {
+    img {
+      object-position: 88% 30%;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .wheel {
+      animation: none;
     }
   }
 </style>

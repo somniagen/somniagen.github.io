@@ -1,24 +1,23 @@
 <script lang="ts">
-  import { Surface } from '$lib/ui'
-  import { features } from '../site'
+  import { groups } from '../site'
+  import Carousel from './Carousel.svelte'
 </script>
 
-<section class="features" aria-labelledby="features-title">
-  <h2 id="features-title">Everything built in</h2>
-  <p class="lead">No extensions to hunt down. It all ships in the box and runs on your own GPU.</p>
-  <div class="grid">
-    {#each features as f (f.title)}
-      <Surface class="feature" padding="var(--sp-4)">
-        <span class="icon" aria-hidden="true">{f.icon}</span>
-        <h3>{f.title}</h3>
-        <p>{f.text}</p>
-      </Surface>
-    {/each}
-  </div>
+<section class="features" id="features" aria-labelledby="features-title">
+  <header>
+    <h2 id="features-title">Everything built in</h2>
+    <p>No extensions to hunt down. It all ships in the box and runs on your own GPU.</p>
+  </header>
+  {#each groups as g, i (g.id)}
+    <Carousel group={g} flip={i % 2 === 1} />
+  {/each}
 </section>
 
 <style>
   .features {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(80px, 10vw, 136px);
     max-width: 1120px;
     margin: 0 auto;
     padding: var(--sp-6) var(--sp-5);
@@ -28,52 +27,13 @@
     font-size: var(--fs-xl);
     font-weight: 600;
   }
-  .lead {
-    margin: 0 0 var(--sp-5);
-    color: var(--text-muted);
-  }
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: var(--sp-3);
-  }
-  .grid :global(.feature) {
-    transition:
-      background var(--dur) var(--ease),
-      border-color var(--dur) var(--ease);
-  }
-  .grid :global(.feature:hover) {
-    background: var(--grad-2);
-    border-color: var(--focus-line);
-  }
-  .icon {
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    margin-bottom: var(--sp-3);
-    border-radius: var(--r-md);
-    background: var(--grad-3);
-    box-shadow: var(--sheen), var(--shadow-1);
-    color: var(--text);
-  }
-  h3 {
-    margin: 0 0 var(--sp-1);
-    font-size: var(--fs-md);
-    font-weight: 600;
-  }
   p {
     margin: 0;
     color: var(--text-muted);
-    font-size: var(--fs-sm);
   }
   @media (max-width: 720px) {
     .features {
-      padding: var(--sp-5) var(--sp-4);
-    }
-    .grid {
-      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-      gap: var(--sp-2);
+      padding: var(--sp-6) var(--sp-4);
     }
   }
 </style>

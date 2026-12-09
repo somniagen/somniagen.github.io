@@ -128,7 +128,7 @@ export interface HeroOptions {
   aspect: number
   mask: string
   // object-position style focus for the cover crop, 0..1
-  focus: [number, number]
+  focus: () => [number, number]
   reduced: () => boolean
   onready?: () => void
   onlost?: () => void
@@ -220,7 +220,8 @@ export function startHero(canvas: HTMLCanvasElement, o: HeroOptions): () => void
     let sy = 1
     if (ar > aspect) sy = aspect / ar
     else sx = ar / aspect
-    gl!.uniform4f(uCover, (1 - sx) * o.focus[0], (1 - sy) * o.focus[1], sx, sy)
+    const [fx, fy] = o.focus()
+    gl!.uniform4f(uCover, (1 - sx) * fx, (1 - sy) * fy, sx, sy)
     gl!.uniform2f(uRes, w, h)
     gl!.uniform1f(uDpr, dpr)
   }
