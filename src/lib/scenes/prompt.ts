@@ -84,9 +84,13 @@ export const wiki: Scene = {
     const [ex] = flow(c, colored(added ? base + ', hair ribbon' : base), 38, 55, 324)
     const tx = 38 + measure(c, '1girl, ', 12)
     const tw = measure(c, 'twintails', 12)
-    if (t > 1.1 && t < 4.6) {
+    const under = out(seg(t, 1.0, 1.25)) * (1 - seg(t, 4.4, 4.7))
+    if (under > 0) {
+      c.save()
+      c.globalAlpha *= under
       c.fillStyle = C.general
-      c.fillRect(tx, 63, tw, 1)
+      c.fillRect(tx + (tw / 2) * (1 - under), 63, tw * under, 1)
+      c.restore()
     }
     const k = out(seg(t, 1.2, 1.5)) * (1 - seg(t, 4.4, 4.7))
     const card = { x: 64, y: 90, w: 268, h: 156 }

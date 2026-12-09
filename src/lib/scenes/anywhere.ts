@@ -1,4 +1,4 @@
-import { C, box, chip, fade, glass, glowBar, homeBar, icon, img, island, lerp, monitor, out, phone, preview, rr, screenRadius, seg, txt, within, type Ctx, type Rect } from './kit'
+import { C, box, swap, chip, fade, glass, glowBar, homeBar, icon, img, island, lerp, monitor, out, phone, preview, rr, screenRadius, seg, txt, within, type Ctx, type Rect } from './kit'
 import type { Scene } from './index'
 
 // mini generate view: params, preview under the glow bar, recent strip
@@ -16,7 +16,14 @@ function app(c: Ctx, s: Rect, k: number, compact: boolean, done = k >= 1 ? 1 : 0
     const pr: Rect = [s[0] + pad, top + pad, s[2] - 2 * pad, (s[2] - 2 * pad) * 1.5]
     preview(c, 'p_a', k, ...pr, { r: 4 })
     if (done > 0) img(c, 'a', ...pr, { r: 4, alpha: done })
-    txt(c, k < 1 ? `${Math.round(k * 28)}/28` : 'Done', s[0] + s[2] / 2, pr[1] + pr[3] + 10, { size: 7.5, color: k < 1 ? C.muted : C.success, align: 'center', mono: true })
+    const lx = s[0] + s[2] / 2
+    const ly = pr[1] + pr[3] + 10
+    swap(
+      c,
+      done,
+      () => txt(c, `${Math.round(k * 28)}/28`, lx, ly, { size: 7.5, color: C.muted, align: 'center', mono: true }),
+      () => txt(c, 'Done', lx, ly, { size: 7.5, color: C.success, align: 'center', mono: true }),
+    )
     box(c, s[0] + pad, s[1] + s[3] - s[2] * 0.1 - 16, s[2] - 2 * pad, 14, { r: 4, fill: 'accent', line: null })
     txt(c, 'Generate', s[0] + s[2] / 2, s[1] + s[3] - s[2] * 0.1 - 8.5, { size: 7, weight: 600, align: 'center', color: '#0f0f0f' })
   } else {
@@ -143,17 +150,28 @@ export const plugins: Scene = {
     c.fill()
     const rail = ['auto_awesome', 'photo_library', 'brush', 'grid_view', 'settings']
     const added = out(seg(t, 2.8, 3.2))
+    const pageK = out(seg(t, 3.3, 3.6))
     const page = t > 3.4
-    rail.forEach((ic, i) => icon(c, ic, 46, 46 + i * 36, 18, i === 0 && !page ? C.text : C.faint))
+    rail.forEach((ic, i) => {
+      if (i) icon(c, ic, 46, 46 + i * 36, 18, C.faint)
+      else swap(c, pageK, () => icon(c, ic, 46, 46 + i * 36, 18, C.text), () => icon(c, ic, 46, 46 + i * 36, 18, C.faint))
+    })
     if (added > 0) {
       c.save()
       c.globalAlpha *= added
       const y = 46 + 5 * 36 + 8 * (1 - added)
-      if (page) box(c, 31, y - 14, 30, 28, { r: 6, fill: C.p4, line: null })
+      if (pageK > 0) {
+        c.save()
+        c.globalAlpha *= pageK
+        box(c, 31, y - 14, 30, 28, { r: 6, fill: C.p4, line: null })
+        c.restore()
+      }
       icon(c, 'extension', 46, y, 18, C.text)
       c.restore()
     }
     if (!page) {
+      c.save()
+      c.globalAlpha *= 1 - seg(t, 3.15, 3.4)
       txt(c, 'plugins/', 86, 48, { size: 11, color: C.muted, mono: true })
       const files: [string, string, number][] = [
         ['folder', 'my-tool/', 0],
@@ -179,6 +197,7 @@ export const plugins: Scene = {
         txt(c, 'my-tool reloaded', 256, 246.5 + 6 * (1 - toast), { size: 11 })
         c.restore()
       }
+      c.restore()
     } else {
       const a = out(seg(t, 3.4, 3.8))
       c.save()

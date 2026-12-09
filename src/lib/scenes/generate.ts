@@ -1,4 +1,4 @@
-import { C, back, bar, box, chip, ease, fade, geo, icon, img, lerp, out, preview, rr, seg, txt, type Ctx, type Rect } from './kit'
+import { C, back, bar, box, chip, ease, fade, geo, icon, img, lerp, out, preview, rr, seg, swap, txt, type Ctx, type Rect } from './kit'
 import type { Scene } from './index'
 
 function frameLine(c: Ctx, r: Rect, rad = 6) {
@@ -36,7 +36,12 @@ export const hires: Scene = {
     const fin = seg(t, 2.2, 2.5)
     if (fin > 0) img(c, 'a_base', ...im, { r: 6, alpha: fin })
     frameLine(c, im)
-    txt(c, t < 2.5 ? `Step ${Math.round(k * 28)}/28` : '1024 \u00d7 1536', im[0], 248, { size: 10, color: C.muted, mono: true })
+    swap(
+      c,
+      seg(t, 2.3, 2.6),
+      () => txt(c, `Step ${Math.round(k * 28)}/28`, im[0], 248, { size: 10, color: C.muted, mono: true }),
+      () => txt(c, '1024 \u00d7 1536', im[0], 248, { size: 10, color: C.muted, mono: true }),
+    )
     // magnifier over the eyes, crop matches the exported detail
     const e = geo().eyes
     const src: Rect = [im[0] + im[2] * e[0], im[1] + im[3] * e[1], im[2] * e[2], im[3] * e[3]]
@@ -82,7 +87,12 @@ export const hires: Scene = {
       }
       c.save()
       c.globalAlpha *= seg(t, 3.2, 3.5)
-      txt(c, w < 1 ? 'Second pass' : '1536 \u00d7 2304', panel[0], 228, { size: 11, color: w < 1 ? C.text : C.muted, weight: 500, mono: w >= 1 })
+      swap(
+        c,
+        seg(t, 5.55, 5.85),
+        () => txt(c, 'Second pass', panel[0], 228, { size: 11, color: C.text, weight: 500 }),
+        () => txt(c, '1536 \u00d7 2304', panel[0], 228, { size: 11, color: C.muted, weight: 500, mono: true }),
+      )
       txt(c, `${Math.round(w * 6)}/6`, panel[0] + panel[2], 228, { size: 10, color: C.muted, align: 'right', mono: true })
       bar(c, panel[0], 240, panel[2], w, C.text, 3)
       c.restore()
@@ -122,6 +132,9 @@ export const detailer: Scene = {
     // the crop the detailer renders, from its progress region
     const d = geo().bface
     const bb: Rect = [im[0] + im[2] * d[0], im[1] + im[3] * d[1], im[2] * d[2], im[3] * d[3]]
+    // the padded region somnia renders, same aspect as the panel so nothing stretches in flight
+    const q = geo().bcrop
+    const crop: Rect = [im[0] + im[2] * q[0], im[1] + im[3] * q[1], im[2] * q[2], im[3] * q[3]]
     const found = out(seg(t, 1.4, 1.8))
     if (found > 0 && t < 2.4) {
       c.save()
@@ -136,8 +149,8 @@ export const detailer: Scene = {
     const z = out(seg(t, 1.9, 2.5))
     if (z > 0) {
       const panel: Rect = [220, 64, 156, 112]
-      connect(c, bb, panel, z)
-      const p: Rect = [lerp(bb[0], panel[0], z), lerp(bb[1], panel[1], z), lerp(bb[2], panel[2], z), lerp(bb[3], panel[3], z)]
+      connect(c, crop, panel, z)
+      const p: Rect = [lerp(crop[0], panel[0], z), lerp(crop[1], panel[1], z), lerp(crop[2], panel[2], z), lerp(crop[3], panel[3], z)]
       box(c, p[0] - 1, p[1] - 1, p[2] + 2, p[3] + 2, { r: 7, fill: C.p2, shadow: true })
       img(c, 'b_face_lo', ...p, { r: 6 })
       // the repaint sweeps across the crop as the detailer steps run
@@ -167,7 +180,12 @@ export const detailer: Scene = {
       const ly = panel[1] + panel[3] + 18
       c.save()
       c.globalAlpha *= seg(t, 2.4, 2.7) * (1 - seg(t, 5.0, 5.2))
-      txt(c, k < 1 ? `Detailing ${Math.round(k * 20)}/20` : 'Done', panel[0], ly, { size: 11, color: k < 1 ? C.text : C.muted, weight: 500 })
+      swap(
+        c,
+        seg(t, 4.55, 4.85),
+        () => txt(c, `Detailing ${Math.round(k * 20)}/20`, panel[0], ly, { size: 11, color: C.text, weight: 500 }),
+        () => txt(c, 'Done', panel[0], ly, { size: 11, color: C.muted, weight: 500 }),
+      )
       const barA = 1 - seg(t, 4.6, 4.9)
       if (barA > 0) {
         c.globalAlpha *= barA
@@ -225,11 +243,14 @@ export const grid: Scene = {
         const name = cols[i] === 6 && rows[j] === 28 ? 'a' : `grid_${cols[i]}_${rows[j]}`
         const shown = out(seg(t, a + 0.75, a + 1.05))
         if (k > 0 && shown < 1) {
+          c.save()
+          c.globalAlpha *= out(seg(t, a, a + 0.2)) * (1 - shown)
           rr(c, x + 0.5, y + 0.5, cw - 1, ch - 1, 5)
           c.strokeStyle = 'rgba(255,255,255,0.45)'
           c.lineWidth = 1
           c.stroke()
           bar(c, x + 12, y + ch / 2 - 1.5, cw - 24, k, C.text, 3)
+          c.restore()
         }
         if (shown > 0) {
           c.save()
@@ -321,6 +342,11 @@ export const forge: Scene = {
       icon(c, 'check', 0, 0, 18, '#0f0f0f')
       c.restore()
     }
-    txt(c, k < 1 ? `seed 4242   step ${Math.round(k * 28)}/28` : 'seed 4242   same image', 200, 270, { size: 11, color: k < 1 ? C.muted : C.text, align: 'center', mono: true })
+    swap(
+      c,
+      seg(t, 3.55, 3.85),
+      () => txt(c, `seed 4242   step ${Math.round(k * 28)}/28`, 200, 270, { size: 11, color: C.muted, align: 'center', mono: true }),
+      () => txt(c, 'seed 4242   same image', 200, 270, { size: 11, color: C.text, align: 'center', mono: true }),
+    )
   },
 }

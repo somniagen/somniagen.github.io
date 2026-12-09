@@ -3,7 +3,7 @@
   import { startHero } from '$lib/hero-gl'
   import banner from '../assets/banner.webp'
   import bannerSmall from '../assets/banner-1600.webp'
-  import mask from '../assets/mask.png'
+  import mask from '../assets/mask.webp'
   import Logo from './Logo.svelte'
   import GitHubMark from './GitHubMark.svelte'
   import { REPO } from '../site'

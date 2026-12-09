@@ -39,3 +39,14 @@ export const assets =
         ...['400', '500', '600'].map((w) => document.fonts.load(`${w} 12px "IBM Plex Sans"`)),
         ...['400', '500'].map((w) => document.fonts.load(`${w} 12px "IBM Plex Mono"`)),
       ]).catch(() => {})
+
+// a scene asks for its renders as it draws them, so a dry run over its timeline starts every download up front
+const warmed = new Set<SceneName>()
+export function warm(name: SceneName) {
+  if (warmed.has(name)) return
+  warmed.add(name)
+  const c = document.createElement('canvas').getContext('2d')
+  if (!c) return
+  const s = scenes[name]
+  for (let t = 0; t < s.period; t += 0.25) render(c, name, t, 1, 1, 1)
+}

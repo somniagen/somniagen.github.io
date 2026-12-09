@@ -8,7 +8,6 @@
   const n = $derived(group.features.length)
   let active = $state(0)
   let progress = $state(0)
-  let hovered = $state(false)
   let still = $state(false)
   let focused = $state(false)
   let root: HTMLElement
@@ -40,7 +39,7 @@
       last = now
       const t = tabs[active]
       if (t && (t.offsetTop !== mark.top || t.offsetHeight !== mark.height)) mark = { top: t.offsetTop, height: t.offsetHeight }
-      if (visible && !hovered && !focused && !still && !document.hidden) {
+      if (visible && !focused && !still && !document.hidden) {
         // one loop of the scene, then the next card
         progress = Math.min(1, progress + dt / scenes[group.features[active].scene].period)
         if (progress >= 1) go(active + 1)
@@ -96,8 +95,6 @@
   role="region"
   aria-roledescription="carousel"
   aria-labelledby="{group.id}-title"
-  onpointerenter={(e) => e.pointerType === 'mouse' && (hovered = true)}
-  onpointerleave={() => (hovered = false)}
   onfocusin={(e) => (focused = (e.target as HTMLElement).matches(':focus-visible'))}
   onfocusout={() => (focused = false)}
 >

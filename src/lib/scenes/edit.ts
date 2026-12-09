@@ -1,4 +1,4 @@
-import { C, along, box, checker, chip, click, cursor, ease, fade, geo, icon, img, lerp, measure, out, pic, preview, rr, seg, track, txt, within, type Rect } from './kit'
+import { C, along, box, swap, checker, chip, click, cursor, ease, fade, geo, icon, img, lerp, measure, out, pic, preview, rr, seg, track, txt, within, type Rect } from './kit'
 import type { Scene } from './index'
 
 // tinted fill and edge ring made once from the real hair segmentation
@@ -96,6 +96,7 @@ export const inpaint: Scene = {
       c.save()
       rr(c, ...im, 6)
       c.clip()
+      c.globalAlpha *= out(seg(t, 3.6, 3.9))
       preview(c, 'p_pink', gen, ...area)
       c.restore()
     }
@@ -321,35 +322,57 @@ export const stacks: Scene = {
     const th = 104
     const pos = (i: number): [number, number] => [24 + (i % 4) * (tw + 9.3), 26 + Math.floor(i / 4) * (th + 12)]
     const arrivals = [0.8, 1.8, 2.8]
-    const n = arrivals.filter((a) => t >= a + 0.7).length
+    // how far each variation has settled into the pile, fractional while it lands
+    const settle = arrivals.map((a) => out(seg(t, a + 0.5, a + 0.85)))
+    const depth = settle.reduce((x, y) => x + y, 0)
+    const n = settle.filter((s) => s >= 0.5).length
     for (let i = 0; i < 8; i++) {
       const [x, y] = pos(i)
-      if (i === 0) for (let l = Math.min(n, 3); l > 0; l--) box(c, x + l * 4, y - l * 4, tw, th, { r: 6, fill: l === 1 ? C.p4 : C.p3 })
+      if (i === 0)
+        for (let l = Math.ceil(Math.min(depth, 3)); l > 0; l--) {
+          const k = Math.min(1, depth - l + 1)
+          c.save()
+          c.globalAlpha *= k
+          box(c, x + l * 4 * k, y - l * 4 * k, tw, th, { r: 6, fill: l === 1 ? C.p4 : C.p3 })
+          c.restore()
+        }
       img(c, tiles[i], x, y, tw, th, { r: 6, crop: i === 5 ? [0.3, 0, 0.5, 1] : [0, 0, 1, 0.8] })
-      if (i === 0 && n > 0) {
-        box(c, x + tw - 34, y + th - 24, 30, 20, { r: 5, fill: 'rgba(0,0,0,0.72)', line: null })
-        icon(c, 'layers', x + tw - 25, y + th - 14, 12, C.text)
-        txt(c, String(n + 1), x + tw - 13, y + th - 13.5, { size: 10, weight: 600, align: 'center' })
+      if (i === 0 && depth > 0) {
+        const b = out(Math.min(1, depth))
+        // the count pops a little each time it goes up
+        const pop = 1 + 0.18 * Math.max(...arrivals.map((a) => Math.sin(Math.PI * seg(t, a + 0.6, a + 0.95))))
+        c.save()
+        c.globalAlpha *= b
+        c.translate(x + tw - 19, y + th - 14)
+        c.scale(pop, pop)
+        box(c, -15, -10, 30, 20, { r: 5, fill: 'rgba(0,0,0,0.72)', line: null })
+        icon(c, 'layers', -6, 0, 12, C.text)
+        txt(c, String(Math.max(2, n + 1)), 6, 0.5, { size: 10, weight: 600, align: 'center' })
+        c.restore()
       }
     }
     arrivals.forEach((a, j) => {
-      const k = ease(seg(t, a, a + 0.7))
+      const k = ease(seg(t, a, a + 0.85))
       if (k <= 0 || k >= 1) return
       const [x, y] = pos(0)
       const s = lerp(1.25, 1, k)
       const fx = lerp(300, x, k)
       const fy = lerp(260, y, k)
       c.save()
-      c.globalAlpha *= Math.min(1, k * 3)
+      // fades as it lands so the pile, not a cut, takes over
+      c.globalAlpha *= Math.min(1, k * 3) * (1 - seg(k, 0.8, 1))
       c.translate(fx + tw / 2, fy + th / 2)
       c.scale(s, s)
       box(c, -tw / 2, -th / 2, tw, th, { r: 6, fill: C.p2, shadow: true })
       img(c, `var_${j + 1}`, -tw / 2, -th / 2, tw, th, { r: 6, crop: [0, 0, 1, 0.8] })
       c.restore()
     })
+    const cap = (m: number) => () => txt(c, `${m} variation${m === 1 ? '' : 's'} filed under the original`, 24, 278, { size: 11, color: C.muted })
     c.save()
-    c.globalAlpha *= n ? 1 : 0
-    txt(c, `${n} variation${n === 1 ? '' : 's'} filed under the original`, 24, 278, { size: 11, color: C.muted })
+    c.globalAlpha *= out(settle[0])
+    if (settle[2] > 0) swap(c, settle[2], cap(2), cap(3))
+    else if (settle[1] > 0) swap(c, settle[1], cap(1), cap(2))
+    else cap(1)()
     c.restore()
   },
 }

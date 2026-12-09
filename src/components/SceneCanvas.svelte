@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { assets, render, type SceneName } from '$lib/scenes'
+  import { assets, render, warm, type SceneName } from '$lib/scenes'
   import { onPic } from '$lib/scenes/kit'
 
   // the carousel owns the clock, so the scene and the slide indicator never drift apart
@@ -17,15 +17,27 @@
 
   $effect(() => {
     ctx = canvas.getContext('2d')
-    const ro = new ResizeObserver(() => {
-      const r = canvas.getBoundingClientRect()
-      dpr = Math.min(2, devicePixelRatio || 1)
-      canvas.width = Math.round(r.width * dpr)
-      canvas.height = Math.round(r.height * dpr)
-      w = r.width
-      h = r.height
+    // layout size, not the transformed rect: cards behind the front one are scaled down
+    const fit = () => {
+      dpr = Math.min(3, Math.max(1, devicePixelRatio || 1))
+      w = canvas.clientWidth
+      h = canvas.clientHeight
+      canvas.width = Math.round(w * dpr)
+      canvas.height = Math.round(h * dpr)
       redraw++
-    })
+    }
+    const ro = new ResizeObserver(fit)
+    // browser zoom changes the pixel ratio without resizing the element
+    let mq: MediaQueryList
+    const watch = () => {
+      mq = matchMedia(`(resolution: ${devicePixelRatio}dppx)`)
+      mq.addEventListener('change', onzoom, { once: true })
+    }
+    const onzoom = () => {
+      fit()
+      watch()
+    }
+    watch()
     const io = new IntersectionObserver(([e]) => (near = e.isIntersecting), { rootMargin: '800px 0px' })
     ro.observe(canvas)
     io.observe(canvas)
@@ -34,8 +46,13 @@
     return () => {
       ro.disconnect()
       io.disconnect()
+      mq.removeEventListener('change', onzoom)
       off()
     }
+  })
+
+  $effect(() => {
+    if (near) warm(name)
   })
 
   $effect(() => {

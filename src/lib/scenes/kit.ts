@@ -63,6 +63,22 @@ const ok = (im: HTMLImageElement) => im.complete && im.naturalWidth > 0
 
 export const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 export const seg = (t: number, a: number, b: number) => clamp01((t - a) / (b - a))
+
+// crossfade between two states instead of cutting, k goes 0 (a) to 1 (b)
+export function swap(c: Ctx, k: number, a: () => void, b: () => void) {
+  if (k < 1) {
+    c.save()
+    c.globalAlpha *= 1 - k
+    a()
+    c.restore()
+  }
+  if (k > 0) {
+    c.save()
+    c.globalAlpha *= k
+    b()
+    c.restore()
+  }
+}
 export const lerp = (a: number, b: number, k: number) => a + (b - a) * k
 export const ease = (k: number) => (k < 0.5 ? 8 * k ** 4 : 1 - Math.pow(-2 * k + 2, 4) / 2)
 export const out = (k: number) => 1 - Math.pow(1 - k, 4)
@@ -541,4 +557,4 @@ export function glass(c: Ctx, s: Rect, r = screenRadius(s)) {
 }
 
 // crops measured on the renders (normalized), written by the export script
-export const geo = () => (metas['../../assets/ex/geo.json'] ?? { eyes: [0.35, 0.2, 0.3, 0.16], area: [0.1, 0, 0.8, 0.55], det: [0.4, 0.25, 0.15, 0.1], face: [0.4, 0.1, 0.2, 0.2], bface: [0.43, 0.48, 0.08, 0.05] }) as unknown as Record<'eyes' | 'area' | 'det' | 'face' | 'bface', Rect>
+export const geo = () => (metas['../../assets/ex/geo.json'] ?? { eyes: [0.35, 0.2, 0.3, 0.16], area: [0.1, 0, 0.8, 0.55], det: [0.4, 0.25, 0.15, 0.1], face: [0.4, 0.1, 0.2, 0.2], bface: [0.43, 0.48, 0.08, 0.05], bcrop: [0.35, 0.44, 0.25, 0.12] }) as unknown as Record<'eyes' | 'area' | 'det' | 'face' | 'bface' | 'bcrop', Rect>
