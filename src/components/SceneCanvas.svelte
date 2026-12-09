@@ -1,5 +1,6 @@
 <script lang="ts">
   import { assets, render, type SceneName } from '$lib/scenes'
+  import { onPic } from '$lib/scenes/kit'
 
   // the carousel owns the clock, so the scene and the slide indicator never drift apart
   let { name, t }: { name: SceneName; t: number } = $props()
@@ -10,7 +11,9 @@
   let h = $state(0)
   let dpr = $state(1)
   let ready = $state(false)
-  let sized = $state(0)
+  // only scenes near the viewport draw (and so fetch their renders)
+  let near = $state(false)
+  let redraw = $state(0)
 
   $effect(() => {
     ctx = canvas.getContext('2d')
@@ -21,15 +24,22 @@
       canvas.height = Math.round(r.height * dpr)
       w = r.width
       h = r.height
-      sized++
+      redraw++
     })
+    const io = new IntersectionObserver(([e]) => (near = e.isIntersecting), { rootMargin: '800px 0px' })
     ro.observe(canvas)
+    io.observe(canvas)
+    const off = onPic(() => redraw++)
     assets.then(() => (ready = true))
-    return () => ro.disconnect()
+    return () => {
+      ro.disconnect()
+      io.disconnect()
+      off()
+    }
   })
 
   $effect(() => {
-    if (ctx && w && ready && sized) render(ctx, name, t, w, h, dpr)
+    if (ctx && w && ready && near && redraw) render(ctx, name, t, w, h, dpr)
   })
 </script>
 

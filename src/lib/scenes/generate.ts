@@ -123,9 +123,10 @@ export const detailer: Scene = {
     const d = geo().bface
     const bb: Rect = [im[0] + im[2] * d[0], im[1] + im[3] * d[1], im[2] * d[2], im[3] * d[3]]
     const found = out(seg(t, 1.4, 1.8))
-    if (found > 0) {
+    if (found > 0 && t < 2.4) {
       c.save()
-      c.globalAlpha *= found * (1 - pasted * 0.7)
+      // gone once the crop flies out to be repainted
+      c.globalAlpha *= found * (1 - out(seg(t, 2.0, 2.4)))
       c.strokeStyle = C.success
       c.lineWidth = 1.5
       c.strokeRect(...bb)
@@ -135,37 +136,69 @@ export const detailer: Scene = {
     const z = out(seg(t, 1.9, 2.5))
     if (z > 0) {
       const panel: Rect = [220, 64, 156, 112]
-      const gone = out(seg(t, 5.4, 6.0))
-      connect(c, bb, panel, z * (1 - gone))
+      connect(c, bb, panel, z)
       const p: Rect = [lerp(bb[0], panel[0], z), lerp(bb[1], panel[1], z), lerp(bb[2], panel[2], z), lerp(bb[3], panel[3], z)]
-      c.save()
-      c.globalAlpha *= 1 - gone
       box(c, p[0] - 1, p[1] - 1, p[2] + 2, p[3] + 2, { r: 7, fill: C.p2, shadow: true })
+      img(c, 'b_face_lo', ...p, { r: 6 })
+      // the repaint sweeps across the crop as the detailer steps run
       const k = seg(t, 2.6, 4.6)
-      if (k <= 0) img(c, 'b_face_lo', ...p, { r: 6 })
-      else preview(c, 'p_det', k, ...p, { r: 6 })
-      const done = seg(t, 4.6, 4.9)
-      if (done > 0) img(c, 'b_face_hi', ...p, { r: 6, alpha: done })
-      txt(c, k < 1 ? `Detailing ${Math.round(k * 20)}/20` : 'Done', panel[0], panel[1] + panel[3] + 18, { size: 11, color: k < 1 ? C.text : C.success, weight: 500 })
-      const barA = 1 - seg(t, 4.6, 4.9)
-      if (k > 0 && barA > 0) {
+      const w = ease(k)
+      if (w > 0) {
         c.save()
-        c.globalAlpha *= barA
-        bar(c, panel[0], panel[1] + panel[3] + 30, panel[2], k, C.text, 3)
+        rr(c, ...p, 6)
+        c.clip()
+        const x = p[0] + p[2] * w
+        c.save()
+        c.beginPath()
+        c.rect(p[0], p[1], x - p[0], p[3])
+        c.clip()
+        img(c, 'b_face_hi', ...p)
+        c.restore()
+        c.globalAlpha *= 1 - seg(t, 4.6, 5.0)
+        const g = c.createLinearGradient(x - 24, 0, x, 0)
+        g.addColorStop(0, 'rgba(255,255,255,0)')
+        g.addColorStop(1, 'rgba(255,255,255,0.35)')
+        c.fillStyle = g
+        c.fillRect(x - 24, p[1], 24, p[3])
+        c.fillStyle = '#fff'
+        c.fillRect(x - 1.5, p[1], 1.5, p[3])
         c.restore()
       }
-      c.restore()
-    }
-    if (pasted > 0) {
+      const ly = panel[1] + panel[3] + 18
       c.save()
-      c.globalAlpha *= pasted
-      chip(c, 'Pasted back', 236, 140, { icon: 'check', color: C.success, size: 11, h: 26 })
+      c.globalAlpha *= seg(t, 2.4, 2.7) * (1 - seg(t, 5.0, 5.2))
+      txt(c, k < 1 ? `Detailing ${Math.round(k * 20)}/20` : 'Done', panel[0], ly, { size: 11, color: k < 1 ? C.text : C.muted, weight: 500 })
+      const barA = 1 - seg(t, 4.6, 4.9)
+      if (barA > 0) {
+        c.globalAlpha *= barA
+        bar(c, panel[0], ly + 12, panel[2], k, C.text, 3)
+      }
+      c.restore()
+      const said = out(seg(t, 5.25, 5.55))
+      if (said > 0) {
+        c.save()
+        c.globalAlpha *= said
+        c.translate(0, 4 * (1 - said))
+        icon(c, 'check_circle', panel[0] + 7, ly, 15, C.success)
+        txt(c, 'Pasted back', panel[0] + 19, ly + 0.5, { size: 11, color: C.success, weight: 500 })
+        c.restore()
+      }
+    }
+    // the repainted face lands back in the full image
+    const pulse = seg(t, 5.2, 6.2)
+    if (pulse > 0 && pulse < 1) {
+      const g = 2 + 8 * out(pulse)
+      c.save()
+      c.globalAlpha *= (1 - pulse) * 0.9
+      c.strokeStyle = C.success
+      c.lineWidth = 1.5
+      rr(c, bb[0] - g, bb[1] - g, bb[2] + 2 * g, bb[3] + 2 * g, 3 + g / 2)
+      c.stroke()
       c.restore()
     }
   },
 }
 
-// a cfg x steps sheet, cells render one after another
 export const grid: Scene = {
   period: 8,
   still: 6.4,

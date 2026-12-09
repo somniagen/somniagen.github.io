@@ -29,6 +29,12 @@ export type Rect = [number, number, number, number]
 const urls = import.meta.glob('../../assets/ex/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
 const metas = import.meta.glob('../../assets/ex/*.json', { eager: true, import: 'default' }) as Record<string, StripMeta>
 const pics = new Map<string, HTMLImageElement>()
+// canvases redraw when an image they asked for arrives, so nothing waits on the whole set
+const arrivals = new Set<() => void>()
+export function onPic(f: () => void) {
+  arrivals.add(f)
+  return () => void arrivals.delete(f)
+}
 
 interface StripMeta {
   n: number
@@ -42,16 +48,18 @@ export function pic(name: string) {
   if (!im) {
     im = new Image()
     im.decoding = 'async'
+    const ready = im
     im.src = urls[`../../assets/ex/${name}.webp`]
+    ready.decode().then(
+      () => arrivals.forEach((f) => f()),
+      () => {},
+    )
     pics.set(name, im)
   }
   return im
 }
 export const meta = (name: string) => metas[`../../assets/ex/${name}.json`]
 const ok = (im: HTMLImageElement) => im.complete && im.naturalWidth > 0
-export function loadAll(names: string[]) {
-  return Promise.all(names.map((n) => pic(n).decode().catch(() => {})))
-}
 
 export const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 export const seg = (t: number, a: number, b: number) => clamp01((t - a) / (b - a))
