@@ -2,7 +2,7 @@ import { C, box, chip, fade, glass, glowBar, homeBar, icon, img, island, lerp, m
 import type { Scene } from './index'
 
 // mini generate view: params, preview under the glow bar, recent strip
-function app(c: Ctx, s: Rect, k: number, compact: boolean) {
+function app(c: Ctx, s: Rect, k: number, compact: boolean, done = k >= 1 ? 1 : 0) {
   c.save()
   rr(c, ...s, compact ? screenRadius(s) : 4)
   c.clip()
@@ -15,7 +15,7 @@ function app(c: Ctx, s: Rect, k: number, compact: boolean) {
     const pad = s[2] * 0.06
     const pr: Rect = [s[0] + pad, top + pad, s[2] - 2 * pad, (s[2] - 2 * pad) * 1.5]
     preview(c, 'p_a', k, ...pr, { r: 4 })
-    if (k >= 1) img(c, 'a', ...pr, { r: 4 })
+    if (done > 0) img(c, 'a', ...pr, { r: 4, alpha: done })
     txt(c, k < 1 ? `${Math.round(k * 28)}/28` : 'Done', s[0] + s[2] / 2, pr[1] + pr[3] + 10, { size: 7.5, color: k < 1 ? C.muted : C.success, align: 'center', mono: true })
     box(c, s[0] + pad, s[1] + s[3] - s[2] * 0.1 - 16, s[2] - 2 * pad, 14, { r: 4, fill: 'accent', line: null })
     txt(c, 'Generate', s[0] + s[2] / 2, s[1] + s[3] - s[2] * 0.1 - 8.5, { size: 7, weight: 600, align: 'center', color: '#0f0f0f' })
@@ -34,7 +34,7 @@ function app(c: Ctx, s: Rect, k: number, compact: boolean) {
     const pw = ph / 1.46
     const pr: Rect = [s[0] + side + (s[2] - side - pw - 34) / 2, s[1] + 10, pw, ph]
     preview(c, 'p_a', k, ...pr, { r: 3 })
-    if (k >= 1) img(c, 'a', ...pr, { r: 3 })
+    if (done > 0) img(c, 'a', ...pr, { r: 3, alpha: done })
     for (let i = 0; i < 4; i++) img(c, ['c1', 'c2', 'b_det', 'var_2'][i], s[0] + s[2] - 30, s[1] + 10 + i * 28, 22, 22, { r: 3, crop: [0, 0, 1, 0.7] })
   }
   c.restore()
@@ -47,11 +47,12 @@ export const spectate: Scene = {
     c.globalAlpha = fade(t, this.period)
     const k = seg(t, 0.6, 5.6)
     const ms = monitor(c, 18, 40, 256, 166)
-    app(c, ms, k, false)
+    const done = seg(t, 5.6, 6.0)
+    app(c, ms, k, false, done)
     glass(c, ms, 4)
     const py = lerp(320, 64, out(seg(t, 0.4, 1.2)))
     const ps = phone(c, 294, py, 88)
-    app(c, ps, k, true)
+    app(c, ps, k, true, done)
     island(c, ps)
     homeBar(c, ps)
     glass(c, ps)

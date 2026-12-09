@@ -51,3 +51,12 @@
     transform: rotate(360deg);
   }
 }
+
+/* material symbols rounded cut down to the icons the site uses, see scripts/subset_icons.py */
+@font-face {
+  font-family: 'Material Symbols Rounded';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('../../assets/icons.woff2') format('woff2');
+}

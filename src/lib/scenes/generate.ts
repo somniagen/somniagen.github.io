@@ -64,14 +64,20 @@ export const hires: Scene = {
         c.clip()
         img(c, 'a_face_hi', ...p)
         c.restore()
-        if (w < 1) {
+        const lineA = 1 - seg(t, 5.6, 6.0)
+        if (lineA > 0) {
+          c.save()
+          rr(c, ...p, 6)
+          c.clip()
+          c.globalAlpha *= lineA
           const g = c.createLinearGradient(x - 24, 0, x, 0)
           g.addColorStop(0, 'rgba(255,255,255,0)')
           g.addColorStop(1, 'rgba(255,255,255,0.35)')
           c.fillStyle = g
           c.fillRect(x - 24, p[1], 24, p[3])
           c.fillStyle = '#fff'
-          c.fillRect(x - 1, p[1], 1.5, p[3])
+          c.fillRect(x - 1.5, p[1], 1.5, p[3])
+          c.restore()
         }
       }
       c.save()
@@ -95,16 +101,23 @@ export const detailer: Scene = {
     img(c, 'b', ...im, { r: 6 })
     if (pasted > 0) img(c, 'b_det', ...im, { r: 6, alpha: pasted })
     frameLine(c, im)
-    const scan = seg(t, 0.5, 1.4)
-    if (scan > 0 && scan < 1) {
+    // the scan line reaches the bottom, then fades instead of vanishing
+    const scan = ease(seg(t, 0.5, 1.5))
+    const scanA = 1 - seg(t, 1.5, 1.9)
+    if (scan > 0 && scanA > 0) {
       const y = im[1] + im[3] * scan
+      c.save()
+      rr(c, ...im, 6)
+      c.clip()
+      c.globalAlpha *= scanA
       const g = c.createLinearGradient(0, y - 40, 0, y)
       g.addColorStop(0, 'rgba(70,180,126,0)')
       g.addColorStop(1, 'rgba(70,180,126,0.3)')
       c.fillStyle = g
       c.fillRect(im[0], y - 40, im[2], 40)
       c.fillStyle = C.success
-      c.fillRect(im[0], y - 1, im[2], 1.5)
+      c.fillRect(im[0], y - 1.5, im[2], 1.5)
+      c.restore()
     }
     // the crop the detailer renders, from its progress region
     const d = geo().bface
@@ -134,7 +147,13 @@ export const detailer: Scene = {
       const done = seg(t, 4.6, 4.9)
       if (done > 0) img(c, 'b_face_hi', ...p, { r: 6, alpha: done })
       txt(c, k < 1 ? `Detailing ${Math.round(k * 20)}/20` : 'Done', panel[0], panel[1] + panel[3] + 18, { size: 11, color: k < 1 ? C.text : C.success, weight: 500 })
-      if (k > 0 && k < 1) bar(c, panel[0], panel[1] + panel[3] + 30, panel[2], k, C.text, 3)
+      const barA = 1 - seg(t, 4.6, 4.9)
+      if (k > 0 && barA > 0) {
+        c.save()
+        c.globalAlpha *= barA
+        bar(c, panel[0], panel[1] + panel[3] + 30, panel[2], k, C.text, 3)
+        c.restore()
+      }
       c.restore()
     }
     if (pasted > 0) {

@@ -154,8 +154,11 @@ export const inpaint: Scene = {
       c.strokeRect(area[0] + 0.5, area[1] + 0.5, area[2] - 1, area[3] - 1)
       c.restore()
     }
-    if (pts.length > 1 && k > 0 && k < 1) {
+    const brushA = 1 - seg(t, 2.4, 2.8)
+    if (pts.length > 1 && k > 0 && brushA > 0) {
       const [bx, by] = along(pts, k)
+      c.save()
+      c.globalAlpha *= brushA
       c.beginPath()
       c.arc(bx, by, 11, 0, Math.PI * 2)
       c.strokeStyle = 'rgba(255,255,255,0.9)'
@@ -165,6 +168,7 @@ export const inpaint: Scene = {
       c.arc(bx, by, 1.5, 0, Math.PI * 2)
       c.fillStyle = '#fff'
       c.fill()
+      c.restore()
     }
     // side panel
     box(c, 290, 24, 86, 252, { r: 8, fill: C.p1 })
@@ -187,11 +191,15 @@ export const inpaint: Scene = {
     const hot = within(t, 3.4, 3.65)
     box(c, 296, 218, 74, 28, { r: 5, fill: hot ? 'accent-hot' : 'accent', line: null })
     txt(c, gen > 0 && gen < 1 ? `${Math.round(gen * 21)}/21` : 'Generate', 333, 232.5, { size: 10, weight: 600, align: 'center', color: '#0f0f0f' })
-    if (gen > 0 && gen < 1) {
+    const barA = 1 - seg(t, 5.6, 5.9)
+    if (gen > 0 && barA > 0) {
+      c.save()
+      c.globalAlpha *= barA
       c.fillStyle = C.p4
       c.fillRect(298, 256, 70, 3)
       c.fillStyle = C.text
       c.fillRect(298, 256, 70 * gen, 3)
+      c.restore()
     }
     if (t > 2.2) {
       const [cx, cy] = track(t, [
@@ -200,7 +208,10 @@ export const inpaint: Scene = {
         [3.7, 333, 236],
         [4.4, 360, 310],
       ])
+      c.save()
+      c.globalAlpha *= seg(t, 2.2, 2.5)
       cursor(c, cx, cy, click(t, 3.45))
+      c.restore()
     }
   },
 }
@@ -224,8 +235,13 @@ export const bgremove: Scene = {
       checker(c, ...r, 9)
       img(c, 'a_cut', ...r)
       c.restore()
-      if (k < 1) {
+      // fades at either end of the sweep instead of popping
+      const lineA = t < 4.5 ? 1 - seg(t, 3.2, 3.6) : seg(t, 5.6, 5.8) * (1 - seg(t, 6.6, 7.0))
+      if (lineA > 0) {
         c.save()
+        rr(c, ...r, 6)
+        c.clip()
+        c.globalAlpha *= lineA
         c.shadowColor = '#fff'
         c.shadowBlur = 12
         c.fillStyle = '#fff'
