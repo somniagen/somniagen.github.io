@@ -1,183 +1,204 @@
-import { C, box, caret, chip, cursor, ease, fade, icon, keycap, lerp, measure, out, runs, seg, track, txt } from './kit'
+import { C, box, caret, chip, click, cursor, ease, fade, flow, icon, isoEnter, keycap, lerp, measure, out, rr, seg, track, txt, within, type Ctx } from './kit'
 import type { Scene } from './index'
 
-const SEP = C.faint
-
-// colors a comma separated prompt like the app's tag coloring
-function colored(s: string, cats: Record<string, string>): [string, string][] {
-  const out: [string, string][] = []
-  s.split(/(,\s*)/).forEach((p) => {
-    if (!p) return
-    if (/^,\s*$/.test(p)) out.push([p, SEP])
-    else out.push([p, cats[p.replace(/[()]/g, '').replace(/:[\d.]+$/, '')] ?? C.text])
+// every finished tag reads as a general tag, the one being typed stays plain
+function colored(s: string, done = true): [string, string][] {
+  const parts = s.split(/(,\s*)/).filter(Boolean)
+  return parts.map((p, i) => {
+    if (/^,\s*$/.test(p)) return [p, C.faint]
+    const last = i === parts.length - 1 && !done
+    return [p, last ? C.text : C.general]
   })
-  return out
+}
+
+function promptBox(c: Ctx, y: number, h: number, label = 'Prompt') {
+  txt(c, label, 24, y - 12, { size: 10, color: C.faint })
+  box(c, 24, y, 352, h, { r: 8, fill: C.p1 })
+}
+
+function menu(c: Ctx, x: number, y: number, items: [string, string][], sel: number, k: number) {
+  if (k <= 0) return
+  c.save()
+  c.globalAlpha *= k
+  const yy = y + 6 * (1 - k)
+  box(c, x, yy, 176, items.length * 24 + 8, { r: 7, fill: C.p2, shadow: true })
+  items.forEach(([name, count], i) => {
+    const iy = yy + 4 + i * 24
+    if (i === sel) box(c, x + 4, iy, 168, 24, { r: 5, fill: C.p4, line: null })
+    txt(c, name, x + 12, iy + 12.5, { size: 11, color: C.general })
+    txt(c, count, x + 164, iy + 12.5, { size: 10, color: C.faint, align: 'right', mono: true })
+  })
+  c.restore()
 }
 
 export const autocomplete: Scene = {
-  period: 8,
-  still: 2.2,
+  period: 8.5,
+  still: 2.4,
   draw(c, t) {
     c.globalAlpha = fade(t, this.period)
-    const cats: Record<string, string> = { '1girl': C.general, long_hair: C.general, smile: C.general, '@wlop': C.artist }
+    const s1 = '1girl, blue hair, hoodie, sm'
+    const s2 = '1girl, blue hair, hoodie, smile, rain, bus st'
+    const d1 = '1girl, blue hair, hoodie, smile, '
+    const d2 = '1girl, blue hair, hoodie, smile, rain, bus stop, '
     let text: string
-    let menu: { items: [string, string, string][]; sel: number } | null = null
-    const a = '1girl, long_hair, sm'
-    const b = '1girl, long_hair, smile, '
-    if (t < 1.3) text = a.slice(0, Math.floor(seg(t, 0.3, 1.3) * a.length))
-    else if (t < 2.8) {
-      text = a
-      menu = {
-        items: [
-          ['smile', '2.9M', C.general],
-          ['small_breasts', '1.2M', C.general],
-          ['smirk', '412k', C.general],
-          ['smug', '96k', C.general],
-        ],
-        sel: 0,
-      }
-    } else if (t < 4.2) text = b + '@wlop'.slice(0, Math.floor(seg(t, 3.1, 3.7) * 5))
-    else text = b + '@wlop, '
-    if (t >= 3.5 && t < 4.2) menu = { items: [['@wlop', '2.3k', C.artist]], sel: 0 }
-
-    box(c, 24, 40, 352, 64, { r: 8, fill: C.p1 })
-    txt(c, 'Prompt', 24, 24, { size: 10, color: C.faint })
-    const end = runs(c, colored(text, cats), 36, 62, 12)
-    caret(c, end, 62, t)
-    if (menu) {
-      const x = Math.min(end - 30, 190)
-      const k = out(seg(t, t < 2.8 ? 1.3 : 3.5, t < 2.8 ? 1.5 : 3.7))
-      c.save()
-      c.globalAlpha *= k
-      box(c, x, 76 + 8 * (1 - k), 180, menu.items.length * 24 + 8, { r: 6, fill: C.p2, shadow: true })
-      menu.items.forEach(([name, count, color], i) => {
-        const y = 84 + 8 * (1 - k) + i * 24
-        if (i === menu!.sel) box(c, x + 4, y, 172, 22, { r: 4, fill: C.p4, line: null })
-        txt(c, name, x + 12, y + 11.5, { size: 11, color })
-        txt(c, count, x + 168, y + 11.5, { size: 10, color: C.faint, align: 'right', mono: true })
-      })
-      c.restore()
-    }
-    const enter = (t > 2.6 && t < 2.9) || (t > 4.0 && t < 4.3)
-    keycap(c, 'Enter', 296, 236, enter, 56)
+    let done = false
+    if (t < 1.5) text = s1.slice(0, Math.floor(seg(t, 0.3, 1.5) * s1.length))
+    else if (t < 2.7) text = s1
+    else if (t < 3.0) text = d1
+    else if (t < 4.8) text = s2.slice(0, d1.length + Math.floor(seg(t, 3.0, 4.4) * (s2.length - d1.length)))
+    else if (t < 5.9) text = s2
+    else text = d2
+    if (t >= 2.7 && t < 3.0) done = true
+    if (t >= 5.9) done = true
+    promptBox(c, 40, 84)
+    const [ex, ey] = flow(c, colored(text, done), 38, 60, 324, { size: 12 })
+    caret(c, ex, ey, t)
+    const m1 = out(seg(t, 1.5, 1.7)) * (1 - seg(t, 2.6, 2.75))
+    const m2 = out(seg(t, 4.4, 4.6)) * (1 - seg(t, 5.8, 5.95))
+    const mx = Math.min(ex - 24, 176)
+    menu(c, mx, ey + 14, [['smile', '2.9M'], ['smirk', '128k'], ['smug', '96k'], ['smoke', '74k']], 0, m1)
+    menu(c, mx, ey + 14, [['bus stop', '9k'], ['bus', '31k'], ['bus interior', '4k']], 0, m2)
+    const press = within(t, 2.45, 2.75) || within(t, 5.65, 5.95)
+    c.save()
+    c.globalAlpha *= 0.55
+    ;['P', '[', ']'].forEach((k, i) => keycap(c, k, 194 + i * 37, 188, false, 33, 33))
+    ;[';', "'", '#'].forEach((k, i) => keycap(c, k, 203 + i * 37, 225, false, 33, 33))
+    c.restore()
+    isoEnter(c, 305, 188, press)
   },
 }
 
 export const wiki: Scene = {
   period: 8.5,
-  still: 2.6,
+  still: 2.8,
   draw(c, t) {
     c.globalAlpha = fade(t, this.period)
-    const cats: Record<string, string> = { '1girl': C.general, twintails: C.general, smile: C.general, school_uniform: C.general, hair_ribbon: C.general }
-    const base = '1girl, twintails, smile, school_uniform'
+    const base = '1girl, twintails, smile, school uniform'
     const added = t > 4.1
-    box(c, 24, 30, 352, 44, { r: 8, fill: C.p1 })
-    const parts = colored(added ? base + ', hair_ribbon' : base, cats)
-    const end = runs(c, parts, 36, 52, 12)
-    const tx = 36 + measure(c, '1girl, ', 12)
+    promptBox(c, 32, 46)
+    const [ex] = flow(c, colored(added ? base + ', hair ribbon' : base), 38, 55, 324)
+    const tx = 38 + measure(c, '1girl, ', 12)
     const tw = measure(c, 'twintails', 12)
-    const hover = t > 1.1 && t < 4.6
-    if (hover) {
+    if (t > 1.1 && t < 4.6) {
       c.fillStyle = C.general
-      c.fillRect(tx, 60, tw, 1)
+      c.fillRect(tx, 63, tw, 1)
     }
-    const k = out(seg(t, 1.2, 1.45)) * (1 - seg(t, 4.4, 4.7))
-    const card = { x: 70, y: 84, w: 250, h: 150 }
+    const k = out(seg(t, 1.2, 1.5)) * (1 - seg(t, 4.4, 4.7))
+    const card = { x: 64, y: 90, w: 268, h: 156 }
     if (k > 0) {
+      const y = card.y + 8 * (1 - k)
       c.save()
       c.globalAlpha *= k
-      box(c, card.x, card.y + 6 * (1 - k), card.w, card.h, { r: 8, fill: C.p2, shadow: true })
-      const y = card.y + 6 * (1 - k)
-      txt(c, 'twintails', card.x + 14, y + 20, { size: 13, color: C.general, weight: 600 })
-      txt(c, '1.9M', card.x + card.w - 14, y + 20, { size: 10, color: C.faint, align: 'right', mono: true })
-      txt(c, 'Hair tied into two bunches, one on', card.x + 14, y + 44, { size: 11, color: C.muted })
-      txt(c, 'each side of the head.', card.x + 14, y + 60, { size: 11, color: C.muted })
-      txt(c, 'Often with', card.x + 14, y + 86, { size: 10, color: C.faint })
+      box(c, card.x, y, card.w, card.h, { r: 8, fill: C.p2, shadow: true })
+      txt(c, 'twintails', card.x + 14, y + 22, { size: 13, color: C.general, weight: 600 })
+      txt(c, '1.9M', card.x + card.w - 14, y + 22, { size: 10, color: C.faint, align: 'right', mono: true })
+      txt(c, 'Hair tied into two bunches, one on each', card.x + 14, y + 48, { size: 11, color: C.muted })
+      txt(c, 'side of the head.', card.x + 14, y + 64, { size: 11, color: C.muted })
+      txt(c, 'Often with', card.x + 14, y + 92, { size: 10, color: C.faint })
       let x = card.x + 14
-      for (const r of ['hair_ribbon', 'long_hair', 'hair_bow']) {
-        const pressed = r === 'hair_ribbon' && t > 3.4 && t < 3.6
-        x += chip(c, r, x, y + 100, { color: C.general, icon: 'add', fill: pressed ? C.p4 : C.p3 }) + 6
+      for (const r of ['hair ribbon', 'long hair', 'hair bow']) {
+        const hot = r === 'hair ribbon' && within(t, 3.0, 3.6)
+        x += chip(c, r, x, y + 106, { color: C.general, icon: 'add', fill: hot ? C.p4 : C.p3, h: 24 }) + 6
       }
       c.restore()
     }
-    // the clicked suggestion flies into the prompt
     const fly = ease(seg(t, 3.55, 4.1))
-    if (fly > 0 && fly < 1) {
-      const x = lerp(card.x + 14, end + 6, fly)
-      const y = lerp(card.y + 100, 42, fly)
-      chip(c, 'hair_ribbon', x, y, { color: C.general })
-    }
-    const path: [number, number, number][] = [
-      [0, 300, 250],
-      [1.0, tx + tw / 2, 54],
-      [2.6, tx + tw / 2, 54],
-      [3.3, card.x + 50, card.y + 110],
-      [4.4, card.x + 50, card.y + 110],
-      [5.4, 330, 260],
-    ]
-    let p = path[0]
-    for (let i = 1; i < path.length; i++) {
-      const [ta, xa, ya] = path[i - 1]
-      const [tb, xb, yb] = path[i]
-      if (t >= ta && t <= tb) {
-        const f = ease((t - ta) / (tb - ta))
-        p = [t, lerp(xa, xb, f), lerp(ya, yb, f)]
-        break
-      }
-      if (t > tb) p = path[i]
-    }
-    cursor(c, p[1], p[2], t > 3.4 && t < 3.6)
+    if (fly > 0 && fly < 1) chip(c, 'hair ribbon', lerp(card.x + 14, ex + 4, fly), lerp(card.y + 106, 44, fly), { color: C.general, h: 22 })
+    const [cx, cy] = track(t, [
+      [0, 330, 280],
+      [1.0, tx + tw / 2, 58],
+      [2.5, tx + tw / 2, 58],
+      [3.2, card.x + 48, card.y + 118],
+      [4.4, card.x + 48, card.y + 118],
+      [5.4, 340, 300],
+    ])
+    cursor(c, cx, cy, click(t, 3.4))
   },
 }
 
+// select the quality tags, lock them from the selection bar
 export const boilerplate: Scene = {
-  period: 8.5,
-  still: 5,
+  period: 9,
+  still: 5.6,
   draw(c, t) {
     c.globalAlpha = fade(t, this.period)
-    const cats: Record<string, string> = { '1girl': C.general, smile: C.general, white_hair: C.general, looking_back: C.general }
-    txt(c, 'Prompt', 24, 20, { size: 10, color: C.faint })
-    box(c, 24, 30, 352, 132, { r: 8, fill: C.p1 })
-    const locked = (y: number, label: string, color: string, w = 332) => {
-      box(c, 34, y, w, 28, { r: 5, fill: C.p2, line: null })
-      c.fillStyle = color
-      c.fillRect(34, y + 4, 2, 20)
-      icon(c, 'lock', 48, y + 14, 13, C.faint)
-      txt(c, label, 62, y + 14.5, { size: 11, color: C.faint })
-    }
-    locked(40, 'masterpiece, best quality, amazing quality', C.faint)
-    const add = ease(seg(t, 3.7, 4.2))
-    const free = '1girl, smile, white_hair, looking_back'
-    const typed = free.slice(0, Math.floor(seg(t, 0.4, 2.2) * free.length))
-    const freeY = lerp(86, 120, add)
-    if (add > 0) {
+    const head = 'masterpiece, best quality, amazing quality'
+    const rest = '1girl, blue hair, hoodie, rain, bus stop'
+    const hw = measure(c, head, 12)
+    promptBox(c, 32, 86)
+    const lock = ease(seg(t, 3.9, 4.6))
+    const x0 = 38
+    // selection
+    const sel = ease(seg(t, 1.0, 2.2))
+    if (sel > 0 && lock < 1) {
       c.save()
-      c.globalAlpha *= add
-      locked(74, 'velina airgid', C.lora, 120)
+      c.globalAlpha *= 1 - lock
+      rr(c, x0 - 2, 46, hw * sel + 4, 20, 3)
+      c.fillStyle = 'rgba(127,168,216,0.3)'
+      c.fill()
       c.restore()
     }
-    const end = runs(c, colored(typed, cats), 40, freeY, 12)
-    if (t < 3.6) caret(c, end, freeY, t)
-    const sug = out(seg(t, 2.4, 2.7)) * (1 - seg(t, 3.6, 3.9))
-    txt(c, 'Trigger words', 24, 180, { size: 10, color: C.faint })
-    if (sug > 0) {
+    // the head text morphs into a locked segment
+    if (lock > 0) {
+      const bw = hw + 40
       c.save()
-      c.globalAlpha *= sug
-      chip(c, 'velina airgid', 24, 190, { color: C.lora, icon: 'lock', fill: t > 3.3 && t < 3.5 ? C.p4 : C.p3, h: 24, size: 11 })
+      c.globalAlpha *= lock
+      box(c, x0 - 4, 42, bw, 28, { r: 5, fill: C.p2, line: null })
+      c.fillStyle = C.faint
+      c.fillRect(x0 - 4, 46, 2, 20)
+      icon(c, 'lock', x0 + 9, 56, 13, C.faint)
       c.restore()
     }
-    txt(c, 'Negative', 24, 234, { size: 10, color: C.faint })
-    box(c, 24, 244, 352, 40, { r: 8, fill: C.p1 })
-    box(c, 32, 250, 336, 28, { r: 5, fill: C.p2, line: null })
-    icon(c, 'lock', 46, 264, 13, C.faint)
-    txt(c, 'bad quality, worst quality, worst detail', 60, 264.5, { size: 11, color: C.faint })
+    const hx = x0 + 22 * lock
+    if (lock < 1) flow(c, colored(head), hx, 56, 330)
+    if (lock > 0) {
+      c.save()
+      c.globalAlpha *= lock
+      txt(c, head, hx, 56, { size: 12, color: C.faint })
+      c.restore()
+    }
+    const ry = lerp(80, 92, lock)
+    flow(c, colored(rest), x0, ry, 324)
+    if (lock < 1) {
+      c.save()
+      c.globalAlpha *= 1 - lock
+      txt(c, ',', x0 + hw, 56, { size: 12, color: C.faint })
+      c.restore()
+    }
+    // floating selection bar
+    const bar = out(seg(t, 2.3, 2.6)) * (1 - seg(t, 4.0, 4.3))
+    if (bar > 0) {
+      const bx = x0 + hw / 2 - 66
+      const by = 128 - 6 * (1 - bar)
+      c.save()
+      c.globalAlpha *= bar
+      box(c, bx, by, 132, 34, { r: 7, fill: C.p3, shadow: true })
+      const hot = within(t, 3.5, 3.8)
+      box(c, bx + 4, by + 4, 60, 26, { r: 5, fill: hot ? '#cfcfcf' : '#f2f2f2', line: null })
+      icon(c, 'lock', bx + 18, by + 17, 14, '#0f0f0f')
+      txt(c, 'Lock', bx + 28, by + 17.5, { size: 11, weight: 600, color: '#0f0f0f' })
+      icon(c, 'remove', bx + 82, by + 17, 15, C.muted)
+      txt(c, '1.0', bx + 100, by + 17.5, { size: 10, color: C.muted, align: 'center', mono: true })
+      icon(c, 'add', bx + 118, by + 17, 15, C.muted)
+      c.restore()
+    }
+    promptBox(c, 214, 44, 'Negative')
+    box(c, 32, 222, 230, 28, { r: 5, fill: C.p2, line: null })
+    c.fillStyle = C.faint
+    c.fillRect(32, 226, 2, 20)
+    icon(c, 'lock', 46, 236, 13, C.faint)
+    txt(c, 'bad quality, worst quality, sketch', 60, 236.5, { size: 11, color: C.faint })
     const [cx, cy] = track(t, [
-      [2.5, 340, 300],
-      [3.2, 80, 204],
-      [3.6, 80, 204],
-      [4.4, 300, 310],
+      [0, 300, 300],
+      [0.8, x0, 60],
+      [1.0, x0, 60],
+      [2.2, x0 + hw, 60],
+      [2.9, x0 + hw, 60],
+      [3.4, x0 + hw / 2 - 30, 146],
+      [4.0, x0 + hw / 2 - 30, 146],
+      [4.9, 330, 300],
     ])
-    if (t > 2.4 && t < 4.4) cursor(c, cx, cy, t > 3.3 && t < 3.5)
+    cursor(c, cx, cy, within(t, 0.9, 2.2) ? 0.2 : click(t, 3.5))
   },
 }
 
@@ -188,24 +209,38 @@ export const weights: Scene = {
     c.globalAlpha = fade(t, this.period)
     const ups = [1.0, 1.7, 2.4]
     const downs = [3.8, 4.5]
-    let w = 1
-    ups.forEach((p) => t >= p && (w += 0.1))
-    downs.forEach((p) => t >= p && (w -= 0.1))
-    w = Math.round(w * 10) / 10
-    box(c, 24, 70, 352, 52, { r: 8, fill: C.p1 })
+    let w = 10
+    ups.forEach((p) => t >= p && w++)
+    downs.forEach((p) => t >= p && w--)
+    const v = (w / 10).toFixed(1)
+    promptBox(c, 70, 52)
     let x = 38
-    x = runs(c, [['1girl', C.general], [', ', SEP]], x, 96, 13)
-    const tag = w === 1 ? 'smile' : `(smile:${w.toFixed(1)})`
+    const y = 96
+    c.font = '400 13px "IBM Plex Sans", system-ui, sans-serif'
+    const put = (s: string, color: string) => {
+      txt(c, s, x, y, { size: 13, color })
+      x += measure(c, s, 13)
+    }
+    put('1girl', C.general)
+    put(', ', C.faint)
+    const tag = w === 10 ? 'smile' : `(smile:${v})`
     const tw = measure(c, tag, 13)
-    box(c, x - 2, 86, tw + 4, 20, { r: 3, fill: 'rgba(127,168,216,0.18)', line: null })
-    if (w === 1) x = runs(c, [['smile', C.general]], x, 96, 13)
-    else x = runs(c, [['(', C.faint], ['smile', C.general], [':', C.faint], [w.toFixed(1), C.text], [')', C.faint]], x, 96, 13)
-    runs(c, [[', ', SEP], ['looking_at_viewer', C.general]], x, 96, 13)
-    const ctrl = t > 0.7 && t < 5.0
-    const hit = (ps: number[]) => ps.some((p) => t >= p && t < p + 0.2)
-    keycap(c, 'Ctrl', 132, 176, ctrl, 52)
-    keycap(c, '\u2191', 196, 176, hit(ups))
-    keycap(c, '\u2193', 238, 176, hit(downs))
-    txt(c, 'Shift for 0.05', 200, 236, { size: 10, color: C.faint, align: 'center' })
+    const bump = ups.concat(downs).some((p) => within(t, p, p + 0.25))
+    box(c, x - 3, y - 11, tw + 6, 22, { r: 4, fill: bump ? 'rgba(127,168,216,0.3)' : 'rgba(127,168,216,0.16)', line: null })
+    if (w === 10) put('smile', C.general)
+    else {
+      put('(', C.faint)
+      put('smile', C.general)
+      put(':', C.faint)
+      put(v, C.text)
+      put(')', C.faint)
+    }
+    put(', ', C.faint)
+    put('blue hair', C.general)
+    const hit = (ps: number[]) => ps.some((p) => within(t, p, p + 0.22))
+    keycap(c, 'Ctrl', 128, 178, within(t, 0.7, 5.0), 56)
+    keycap(c, 'icon:keyboard_arrow_up', 194, 178, hit(ups), 38)
+    keycap(c, 'icon:keyboard_arrow_down', 240, 178, hit(downs), 38)
+    txt(c, 'Shift for 0.05', 200, 240, { size: 10, color: C.faint, align: 'center' })
   },
 }

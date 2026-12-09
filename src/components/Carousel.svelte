@@ -8,9 +8,12 @@
   const n = $derived(group.features.length)
   let active = $state(0)
   let progress = $state(0)
-  let paused = $state(false)
+  let hovered = $state(false)
+  let focused = $state(false)
   let root: HTMLElement
   let tabs: HTMLButtonElement[] = $state([])
+  // where the rail highlight sits, follows the active tab while its text expands
+  let mark = $state({ top: 0, height: 0 })
 
   // slot of a card relative to the front one: 0 front, 1 and 2 peek behind
   const slot = (i: number) => (i - active + n) % n
@@ -26,14 +29,16 @@
     let visible = false
     let raf = 0
     let last = 0
-    const io = new IntersectionObserver(([e]) => (visible = e.intersectionRatio > 0.5), { threshold: [0, 0.5, 1] })
+    const io = new IntersectionObserver(([e]) => (visible = e.intersectionRatio > 0.4), { threshold: [0, 0.4, 1] })
     io.observe(root)
     const tick = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000)
       last = now
-      if (visible && !paused && !motion.matches && !document.hidden) {
+      const t = tabs[active]
+      if (t && (t.offsetTop !== mark.top || t.offsetHeight !== mark.height)) mark = { top: t.offsetTop, height: t.offsetHeight }
+      if (visible && !hovered && !focused && !motion.matches && !document.hidden) {
         // one loop of the scene, then the next card
-        progress += dt / (scenes[group.features[active].scene].period + 0.5)
+        progress = Math.min(1, progress + dt / scenes[group.features[active].scene].period)
         if (progress >= 1) go(active + 1)
       }
       raf = requestAnimationFrame(tick)
@@ -86,10 +91,10 @@
   role="region"
   aria-roledescription="carousel"
   aria-labelledby="{group.id}-title"
-  onpointerenter={(e) => e.pointerType === 'mouse' && (paused = true)}
-  onpointerleave={() => (paused = false)}
-  onfocusin={() => (paused = true)}
-  onfocusout={() => (paused = false)}
+  onpointerenter={(e) => e.pointerType === 'mouse' && (hovered = true)}
+  onpointerleave={() => (hovered = false)}
+  onfocusin={(e) => (focused = (e.target as HTMLElement).matches(':focus-visible'))}
+  onfocusout={() => (focused = false)}
 >
   <div class="head">
     <span class="icon" aria-hidden="true">{group.icon}</span>
@@ -97,22 +102,26 @@
     <p class="lead">{group.text}</p>
   </div>
   <div class="picker" role="tablist" aria-orientation="vertical" tabindex="-1" onkeydown={onkey}>
-      {#each group.features as f, i (f.scene)}
-        <button
-          bind:this={tabs[i]}
-          class="tab"
-          class:on={i === active}
-          role="tab"
-          id="{group.id}-tab-{i}"
-          aria-selected={i === active}
-          aria-controls="{group.id}-card-{i}"
-          tabindex={i === active ? 0 : -1}
-          onclick={() => go(i)}
-        >
-          <span class="track" aria-hidden="true"><span class="fill" style:transform="scaleY({i === active ? progress : 0})"></span></span>
-          <span class="name">{f.title}</span>
-          <span class="text"><span>{f.text}</span></span>
-        </button>
+    <span class="rail" aria-hidden="true">
+      <span class="mark" style:transform="translateY({mark.top}px)" style:height="{mark.height}px">
+        <span class="fill" style:transform="scaleY({progress})"></span>
+      </span>
+    </span>
+    {#each group.features as f, i (f.scene)}
+      <button
+        bind:this={tabs[i]}
+        class="tab"
+        class:on={i === active}
+        role="tab"
+        id="{group.id}-tab-{i}"
+        aria-selected={i === active}
+        aria-controls="{group.id}-card-{i}"
+        tabindex={i === active ? 0 : -1}
+        onclick={() => go(i)}
+      >
+        <span class="name">{f.title}</span>
+        <span class="text"><span>{f.text}</span></span>
+      </button>
     {/each}
   </div>
   <div class="stage" onpointerdown={down} onpointerup={up} onpointercancel={() => (swiping = false)} role="presentation">
@@ -142,17 +151,18 @@
   .carousel {
     display: grid;
     grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-    grid-template-rows: 1fr auto auto 1fr;
-    grid-template-areas: '. stage' 'head stage' 'picker stage' '. stage';
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: 'head stage' 'picker stage' '. stage';
     column-gap: clamp(var(--sp-5), 5vw, 72px);
   }
   .carousel.flip {
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-    grid-template-areas: 'stage .' 'stage head' 'stage picker' 'stage .';
+    grid-template-areas: 'stage head' 'stage picker' 'stage .';
   }
   .head {
     grid-area: head;
     min-width: 0;
+    padding-top: var(--sp-2);
   }
   .icon {
     display: grid;
@@ -179,15 +189,42 @@
   }
   .picker {
     grid-area: picker;
+    position: relative;
     display: flex;
     flex-direction: column;
+    padding-left: var(--sp-4);
     outline: none;
   }
+  .rail {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 2px;
+    border-radius: 1px;
+    background: var(--hairline);
+  }
+  .mark {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 2px;
+    border-radius: 1px;
+    background: var(--surface-4);
+    overflow: hidden;
+    transition:
+      transform 420ms var(--ease),
+      height 420ms var(--ease);
+  }
+  .fill {
+    position: absolute;
+    inset: 0;
+    background: var(--text);
+    transform-origin: top;
+  }
   .tab {
-    display: grid;
-    grid-template-columns: 2px 1fr;
-    grid-template-rows: auto auto;
-    column-gap: var(--sp-3);
+    display: flex;
+    flex-direction: column;
     padding: 0;
     border: 0;
     background: none;
@@ -196,24 +233,13 @@
     text-align: left;
     cursor: pointer;
   }
-  .track {
-    grid-row: 1 / 3;
-    position: relative;
-    background: var(--hairline);
-    overflow: hidden;
-  }
-  .fill {
-    position: absolute;
-    inset: 0;
-    background: var(--text);
-    transform-origin: top;
-    box-shadow: 0 0 8px var(--text);
-  }
   .name {
-    padding: 9px 0 9px;
+    padding: 9px 0;
     color: var(--text-faint);
     font-weight: 500;
-    transition: color var(--dur) var(--ease);
+    transition:
+      color var(--dur) var(--ease),
+      padding var(--dur) var(--ease);
   }
   .tab:hover .name {
     color: var(--text-muted);
@@ -228,16 +254,20 @@
     color: var(--text-muted);
     font-size: var(--fs-sm);
     line-height: 1.5;
-    transition: grid-template-rows 360ms var(--ease);
+    opacity: 0;
+    transition:
+      grid-template-rows 360ms var(--ease),
+      opacity 360ms var(--ease);
   }
   .text > span {
     overflow: hidden;
   }
   .tab.on .text {
     grid-template-rows: 1fr;
+    opacity: 1;
   }
   .tab.on .text > span {
-    padding-bottom: 12px;
+    padding-bottom: 10px;
   }
   .tab:focus-visible {
     outline: 2px solid var(--focus-line);
@@ -248,6 +278,7 @@
   .stage {
     grid-area: stage;
     position: relative;
+    align-self: start;
     aspect-ratio: 4 / 3;
     margin-right: 40px;
     touch-action: pan-y;
@@ -268,9 +299,9 @@
     transform-origin: calc(50% + 50% * var(--dir)) 50%;
     filter: brightness(calc(1 - var(--s) * 0.28));
     transition:
-      transform 520ms var(--ease),
-      filter 520ms var(--ease),
-      opacity 520ms var(--ease);
+      transform 560ms var(--ease),
+      filter 560ms var(--ease),
+      opacity 560ms var(--ease);
   }
   .flip .card {
     --dir: -1;
@@ -297,6 +328,9 @@
       grid-template-areas: 'head' 'stage' 'picker';
       gap: var(--sp-4);
     }
+    .head {
+      padding: 0;
+    }
     .icon {
       display: none;
     }
@@ -319,7 +353,8 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .card,
-    .text {
+    .text,
+    .mark {
       transition: none;
     }
   }

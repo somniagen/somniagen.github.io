@@ -1,172 +1,205 @@
-import { C, CROP, bar, box, chip, ease, fade, img, lerp, out, seg, sub, txt, type Rect } from './kit'
+import { C, bar, box, chip, ease, fade, geo, icon, img, lerp, out, preview, rr, seg, txt, type Ctx, type Rect } from './kit'
 import type { Scene } from './index'
 
-// two renders of one seed denoising in lockstep
-export const forge: Scene = {
-  period: 6.5,
-  still: 4.2,
-  draw(c, t) {
-    c.globalAlpha = fade(t, this.period)
-    const k = ease(seg(t, 0.4, 3.8))
-    const step = Math.round(k * 28)
-    const tiles: [string, number][] = [
-      ['Forge', 44],
-      ['Somnia', 216],
-    ]
-    for (const [label, x] of tiles) {
-      txt(c, label, x, 26, { size: 11, color: C.muted, weight: 500 })
-      box(c, x - 1, 39, 142, 206, { r: 6, fill: C.p2 })
-      c.save()
-      c.beginPath()
-      c.roundRect(x, 40, 140, 204, 5)
-      c.clip()
-      img(c, CROP.portrait, x, 40, 140, 204, { pix: k })
-      c.restore()
-    }
-    const done = seg(t, 3.9, 4.3)
-    if (done > 0) {
-      c.save()
-      c.globalAlpha *= done
-      c.beginPath()
-      c.arc(200, 142, 13, 0, Math.PI * 2)
-      c.fillStyle = C.success
-      c.fill()
-      txt(c, '=', 200, 141, { size: 17, weight: 600, align: 'center', color: '#0f0f0f' })
-      c.restore()
-    }
-    txt(c, `seed 1506863116   step ${step}/28`, 200, 270, { size: 11, color: C.muted, align: 'center', mono: true })
-  },
+function frameLine(c: Ctx, r: Rect, rad = 6) {
+  rr(c, ...r, rad)
+  c.strokeStyle = C.line
+  c.lineWidth = 1
+  c.stroke()
 }
 
-// small render grows into a bigger one and gets refined top to bottom
+// lines from a source box to the panel it is magnified in
+function connect(c: Ctx, a: Rect, b: Rect, alpha: number) {
+  if (alpha <= 0) return
+  c.save()
+  c.globalAlpha *= alpha
+  c.strokeStyle = 'rgba(255,255,255,0.22)'
+  c.lineWidth = 1
+  c.beginPath()
+  c.moveTo(a[0] + a[2], a[1])
+  c.lineTo(b[0], b[1])
+  c.moveTo(a[0] + a[2], a[1] + a[3])
+  c.lineTo(b[0], b[1] + b[3])
+  c.stroke()
+  c.restore()
+}
+
+// base render with its real previews, then the second pass sharpens a zoomed detail
 export const hires: Scene = {
-  period: 7,
-  still: 5,
+  period: 8.5,
+  still: 6,
   draw(c, t) {
     c.globalAlpha = fade(t, this.period)
-    const small: Rect = [34, 60, 70, 102]
-    const big: Rect = [196, 22, 170, 248]
-    const a = seg(t, 0, 0.5)
-    c.save()
-    c.globalAlpha *= a
-    img(c, CROP.portrait, ...small)
-    txt(c, '832 \u00d7 1216', small[0] + small[2] / 2, 176, { size: 10, color: C.muted, align: 'center', mono: true })
-    c.restore()
-    const fly = ease(seg(t, 0.8, 1.8))
-    if (fly > 0) {
-      const r = small.map((v, i) => lerp(v, big[i], fly)) as Rect
-      if (fly < 1) img(c, CROP.portrait, ...r, { filter: 'blur(1px)' })
-    }
-    if (fly >= 1) {
-      const k = ease(seg(t, 1.9, 4.9))
-      img(c, CROP.portrait, ...big, { filter: 'blur(3px)' })
-      const y = big[1] + big[3] * k
+    const im: Rect = [24, 40, 125, 187]
+    const k = seg(t, 0.2, 2.2)
+    preview(c, 'p_a', k, ...im, { r: 6 })
+    const fin = seg(t, 2.2, 2.5)
+    if (fin > 0) img(c, 'a_base', ...im, { r: 6, alpha: fin })
+    frameLine(c, im)
+    txt(c, t < 2.5 ? `Step ${Math.round(k * 28)}/28` : '1024 \u00d7 1536', im[0], 248, { size: 10, color: C.muted, mono: true })
+    // magnifier over the eyes, crop matches the exported detail
+    const e = geo().eyes
+    const src: Rect = [im[0] + im[2] * e[0], im[1] + im[3] * e[1], im[2] * e[2], im[3] * e[3]]
+    const z = out(seg(t, 2.7, 3.3))
+    const panel: Rect = [184, 52, 192, 154]
+    if (z > 0) {
       c.save()
-      c.beginPath()
-      c.rect(big[0], big[1], big[2], y - big[1])
-      c.clip()
-      img(c, CROP.portrait, ...big)
+      c.globalAlpha *= z
+      c.strokeStyle = '#fff'
+      c.lineWidth = 1.2
+      c.strokeRect(...src)
+      connect(c, src, panel, 1)
       c.restore()
-      if (k > 0 && k < 1) {
+      const p: Rect = [lerp(src[0], panel[0], z), lerp(src[1], panel[1], z), lerp(src[2], panel[2], z), lerp(src[3], panel[3], z)]
+      box(c, p[0] - 1, p[1] - 1, p[2] + 2, p[3] + 2, { r: 7, fill: C.p2, shadow: true })
+      img(c, 'a_face_lo', ...p, { r: 6 })
+      const w = ease(seg(t, 3.6, 5.6))
+      if (w > 0) {
         c.save()
-        c.shadowColor = '#fff'
-        c.shadowBlur = 10
-        c.fillStyle = 'rgba(255,255,255,0.85)'
-        c.fillRect(big[0], y - 1, big[2], 2)
+        rr(c, ...p, 6)
+        c.clip()
+        const x = p[0] + p[2] * w
+        c.beginPath()
+        c.rect(p[0], p[1], x - p[0], p[3])
+        c.clip()
+        img(c, 'a_face_hi', ...p)
         c.restore()
+        if (w < 1) {
+          const g = c.createLinearGradient(x - 24, 0, x, 0)
+          g.addColorStop(0, 'rgba(255,255,255,0)')
+          g.addColorStop(1, 'rgba(255,255,255,0.35)')
+          c.fillStyle = g
+          c.fillRect(x - 24, p[1], 24, p[3])
+          c.fillStyle = '#fff'
+          c.fillRect(x - 1, p[1], 1.5, p[3])
+        }
       }
-      txt(c, '1248 \u00d7 1824', big[0] + big[2] / 2, 286, { size: 10, color: C.muted, align: 'center', mono: true })
-      txt(c, `Second pass ${Math.round(k * 8)}/8`, 34, 214, { size: 11, color: C.text })
-      bar(c, 34, 228, 130, k)
+      c.save()
+      c.globalAlpha *= seg(t, 3.2, 3.5)
+      txt(c, w < 1 ? 'Second pass' : '1536 \u00d7 2304', panel[0], 228, { size: 11, color: w < 1 ? C.text : C.muted, weight: 500, mono: w >= 1 })
+      txt(c, `${Math.round(w * 6)}/6`, panel[0] + panel[2], 228, { size: 10, color: C.muted, align: 'right', mono: true })
+      bar(c, panel[0], 240, panel[2], w, C.text, 3)
+      c.restore()
     }
-    // arrow
-    c.strokeStyle = C.faint
-    c.lineWidth = 1.5
-    c.beginPath()
-    c.moveTo(118, 111)
-    c.lineTo(178, 111)
-    c.lineTo(172, 106)
-    c.moveTo(178, 111)
-    c.lineTo(172, 116)
-    c.stroke()
   },
 }
 
 // yolo finds the face, the crop is repainted bigger and pasted back
 export const detailer: Scene = {
-  period: 7.5,
-  still: 5.6,
+  period: 8.5,
+  still: 6.4,
   draw(c, t) {
     c.globalAlpha = fade(t, this.period)
-    const im: Rect = [24, 30, 240, 240]
-    const fn: Rect = [0.45, 0.17, 0.26, 0.36]
-    const bb: Rect = [im[0] + im[2] * fn[0], im[1] + im[3] * fn[1], im[2] * fn[2], im[3] * fn[3]]
-    const fcrop = sub(CROP.face, ...fn)
-    img(c, CROP.face, ...im)
-    const pasted = seg(t, 4.8, 5.3)
-    // before the detailer the face is soft
-    c.save()
-    c.beginPath()
-    c.rect(...bb)
-    c.clip()
-    img(c, fcrop, ...bb, { filter: 'blur(2.5px)', alpha: 1 - pasted })
-    c.restore()
-    const scan = seg(t, 0.5, 1.5)
+    const im: Rect = [24, 22, 171, 256]
+    const pasted = seg(t, 5.2, 5.7)
+    img(c, 'b', ...im, { r: 6 })
+    if (pasted > 0) img(c, 'b_det', ...im, { r: 6, alpha: pasted })
+    frameLine(c, im)
+    const scan = seg(t, 0.5, 1.4)
     if (scan > 0 && scan < 1) {
       const y = im[1] + im[3] * scan
-      const g = c.createLinearGradient(0, y - 30, 0, y)
-      g.addColorStop(0, 'rgba(255,255,255,0)')
-      g.addColorStop(1, 'rgba(255,255,255,0.25)')
+      const g = c.createLinearGradient(0, y - 40, 0, y)
+      g.addColorStop(0, 'rgba(70,180,126,0)')
+      g.addColorStop(1, 'rgba(70,180,126,0.3)')
       c.fillStyle = g
-      c.fillRect(im[0], y - 30, im[2], 30)
+      c.fillRect(im[0], y - 40, im[2], 40)
+      c.fillStyle = C.success
+      c.fillRect(im[0], y - 1, im[2], 1.5)
     }
-    const found = seg(t, 1.5, 1.9)
+    // the crop the detailer renders, from its progress region
+    const d = geo().bface
+    const bb: Rect = [im[0] + im[2] * d[0], im[1] + im[3] * d[1], im[2] * d[2], im[3] * d[3]]
+    const found = out(seg(t, 1.4, 1.8))
     if (found > 0) {
       c.save()
-      c.globalAlpha *= found
+      c.globalAlpha *= found * (1 - pasted * 0.7)
       c.strokeStyle = C.success
       c.lineWidth = 1.5
       c.strokeRect(...bb)
-      chip(c, 'face 0.92', bb[0], bb[1] - 20, { size: 9, h: 16, fill: C.success, color: '#0f0f0f' })
+      chip(c, 'face 0.84', bb[0] - 6, bb[1] - 22, { size: 9, h: 17, fill: C.success, color: '#0f0f0f' })
       c.restore()
     }
-    const zoom = out(seg(t, 2.0, 2.5))
-    if (zoom > 0) {
-      const z: Rect = [282, 56, 100, 150]
+    const z = out(seg(t, 1.9, 2.5))
+    if (z > 0) {
+      const panel: Rect = [220, 64, 156, 112]
+      const gone = out(seg(t, 5.4, 6.0))
+      connect(c, bb, panel, z * (1 - gone))
+      const p: Rect = [lerp(bb[0], panel[0], z), lerp(bb[1], panel[1], z), lerp(bb[2], panel[2], z), lerp(bb[3], panel[3], z)]
       c.save()
-      c.globalAlpha *= zoom
-      c.strokeStyle = 'rgba(70,180,126,0.5)'
-      c.lineWidth = 1
-      c.beginPath()
-      c.moveTo(bb[0] + bb[2], bb[1])
-      c.lineTo(z[0], z[1])
-      c.moveTo(bb[0] + bb[2], bb[1] + bb[3])
-      c.lineTo(z[0], z[1] + z[3])
-      c.stroke()
-      box(c, z[0] - 1, z[1] - 1, z[2] + 2, z[3] + 2, { r: 4, fill: C.p2, shadow: true })
-      const k = ease(seg(t, 2.6, 4.6))
-      img(c, fcrop, ...z, { filter: 'blur(5px)' })
-      c.save()
-      c.beginPath()
-      c.rect(z[0], z[1], z[2], z[3] * k)
-      c.clip()
-      img(c, fcrop, ...z)
+      c.globalAlpha *= 1 - gone
+      box(c, p[0] - 1, p[1] - 1, p[2] + 2, p[3] + 2, { r: 7, fill: C.p2, shadow: true })
+      const k = seg(t, 2.6, 4.6)
+      if (k <= 0) img(c, 'b_face_lo', ...p, { r: 6 })
+      else preview(c, 'p_det', k, ...p, { r: 6 })
+      const done = seg(t, 4.6, 4.9)
+      if (done > 0) img(c, 'b_face_hi', ...p, { r: 6, alpha: done })
+      txt(c, k < 1 ? `Detailing ${Math.round(k * 20)}/20` : 'Done', panel[0], panel[1] + panel[3] + 18, { size: 11, color: k < 1 ? C.text : C.success, weight: 500 })
+      if (k > 0 && k < 1) bar(c, panel[0], panel[1] + panel[3] + 30, panel[2], k, C.text, 3)
       c.restore()
-      txt(c, k < 1 ? `Detailing ${Math.round(k * 11)}/11` : 'Pasted back', z[0] + z[2] / 2, z[1] + z[3] + 16, { size: 10, color: k < 1 ? C.muted : C.success, align: 'center' })
+    }
+    if (pasted > 0) {
+      c.save()
+      c.globalAlpha *= pasted
+      chip(c, 'Pasted back', 236, 140, { icon: 'check', fill: C.p3, color: C.success, size: 11, h: 26 })
       c.restore()
     }
   },
 }
 
+// a cfg x steps sheet, cells render one after another
+export const grid: Scene = {
+  period: 8,
+  still: 6.4,
+  draw(c, t) {
+    c.globalAlpha = fade(t, this.period)
+    const cols = [3, 6, 9]
+    const rows = [12, 28]
+    const x0 = 74
+    const y0 = 40
+    const cw = 92
+    const ch = 112
+    txt(c, 'CFG', x0 - 10, 20, { size: 10, color: C.faint, align: 'right' })
+    txt(c, 'Steps', 24, 40 + ch + 4, { size: 10, color: C.faint })
+    cols.forEach((v, i) => txt(c, String(v), x0 + i * (cw + 8) + cw / 2, 20, { size: 11, color: C.muted, align: 'center', mono: true }))
+    rows.forEach((v, j) => txt(c, String(v), 44, y0 + j * (ch + 8) + ch / 2, { size: 11, color: C.muted, align: 'center', mono: true }))
+    for (let j = 0; j < 2; j++)
+      for (let i = 0; i < 3; i++) {
+        const n = j * 3 + i
+        const a = 0.3 + n * 0.85
+        const k = seg(t, a, a + 0.75)
+        const x = x0 + i * (cw + 8)
+        const y = y0 + j * (ch + 8)
+        box(c, x, y, cw, ch, { r: 5, fill: C.p2, line: null })
+        const name = cols[i] === 6 && rows[j] === 28 ? 'a' : `grid_${cols[i]}_${rows[j]}`
+        const shown = out(seg(t, a + 0.75, a + 1.05))
+        if (k > 0 && shown < 1) {
+          rr(c, x + 0.5, y + 0.5, cw - 1, ch - 1, 5)
+          c.strokeStyle = 'rgba(255,255,255,0.45)'
+          c.lineWidth = 1
+          c.stroke()
+          bar(c, x + 12, y + ch / 2 - 1.5, cw - 24, k, C.text, 3)
+        }
+        if (shown > 0) {
+          c.save()
+          c.globalAlpha *= shown
+          c.translate(x + cw / 2, y + ch / 2)
+          c.scale(0.96 + 0.04 * shown, 0.96 + 0.04 * shown)
+          img(c, name, -cw / 2, -ch / 2, cw, ch, { r: 5, crop: [0, 0, 1, 0.82] })
+          c.restore()
+        }
+      }
+  },
+}
+
 // full steps vs a run where the cache skips most of the deep work
 export const speed: Scene = {
-  period: 6.5,
-  still: 5.2,
+  period: 7,
+  still: 5.4,
   draw(c, t) {
     c.globalAlpha = fade(t, this.period)
     const rows: { label: string; y: number; dur: number; cached: (i: number) => boolean }[] = [
-      { label: 'Full steps', y: 62, dur: 4.6, cached: () => false },
-      { label: 'Step cache', y: 168, dur: 2.5, cached: (i) => i >= 5 && i < 27 && i % 3 !== 0 },
+      { label: 'Full steps', y: 40, dur: 4.6, cached: () => false },
+      { label: 'Step cache', y: 168, dur: 2.4, cached: (i) => i >= 5 && i < 27 && i % 3 !== 0 },
     ]
     for (const r of rows) {
       const k = seg(t, 0.4, 0.4 + r.dur)
@@ -175,58 +208,66 @@ export const speed: Scene = {
       let full = 0
       let skip = 0
       for (let i = 0; i < 28; i++) {
-        const x = 24 + i * 9.4
+        const x = 24 + i * 8.8
         const cached = r.cached(i)
         if (i < n) cached ? skip++ : full++
-        c.beginPath()
-        c.roundRect(x, r.y + 16, 6.6, 26, 2)
+        rr(c, x, r.y + 16, 6, 30, 2)
         if (i < n && !cached) {
           c.fillStyle = C.text
           c.fill()
+        } else if (i < n) {
+          c.fillStyle = C.p4
+          c.fill()
         } else {
-          c.strokeStyle = i < n ? C.muted : C.p4
+          c.strokeStyle = C.p3
           c.lineWidth = 1
           c.stroke()
         }
       }
-      txt(c, skip ? `${full} full, ${skip} cached` : `${full} full`, 24, r.y + 58, { size: 10, color: C.muted, mono: true })
-      img(c, CROP.portrait, 306, r.y - 8, 70, 86, { pix: k })
+      txt(c, skip ? `${full} full, ${skip} cached` : `${full} full`, 24, r.y + 64, { size: 10, color: C.muted, mono: true })
+      txt(c, `${(k * r.dur * 1.6).toFixed(1)}s`, 268, r.y + 64, { size: 10, color: k >= 1 ? C.text : C.muted, align: 'right', mono: true })
+      const im: Rect = [300, r.y - 10, 76, 110]
+      preview(c, 'p_a', k, ...im, { r: 5 })
+      if (k >= 1) img(c, 'a', ...im, { r: 5, alpha: seg(t, 0.4 + r.dur, 0.7 + r.dur) })
     }
   },
 }
 
-// cells of a cfg x steps sheet filling in one after another
-export const grid: Scene = {
-  period: 7.5,
-  still: 6,
+// forge's image next to somnia rendering the same seed with live previews
+export const forge: Scene = {
+  period: 7,
+  still: 4.6,
   draw(c, t) {
     c.globalAlpha = fade(t, this.period)
-    const cols = ['4', '6', '8']
-    const rowsL = ['20', '28']
-    const x0 = 78
-    const y0 = 44
-    const cw = 92
-    const ch = 112
-    txt(c, 'CFG', x0, 18, { size: 10, color: C.faint })
-    txt(c, 'Steps', 24, 18, { size: 10, color: C.faint })
-    cols.forEach((v, i) => txt(c, v, x0 + i * (cw + 8) + cw / 2, 32, { size: 11, color: C.muted, align: 'center', mono: true }))
-    rowsL.forEach((v, j) => txt(c, v, 46, y0 + j * (ch + 8) + ch / 2, { size: 11, color: C.muted, align: 'center', mono: true }))
-    for (let j = 0; j < 2; j++)
-      for (let i = 0; i < 3; i++) {
-        const n = j * 3 + i
-        const k = seg(t, 0.3 + n * 0.8, 1.1 + n * 0.8)
-        const x = x0 + i * (cw + 8)
-        const y = y0 + j * (ch + 8)
-        box(c, x, y, cw, ch, { r: 4, fill: C.p2, line: null })
-        if (k > 0) {
-          const crop = sub(CROP.portrait, 0.04 * j, 0.02 * j, 0.96, 0.98)
-          img(c, crop, x, y, cw, ch, { pix: k, filter: `saturate(${0.55 + i * 0.4}) contrast(${0.92 + i * 0.1}) brightness(${1 + j * 0.05})` })
-        }
-        if (k > 0 && k < 1) {
-          c.strokeStyle = 'rgba(255,255,255,0.7)'
-          c.lineWidth = 1.5
-          c.strokeRect(x + 0.75, y + 0.75, cw - 1.5, ch - 1.5)
-        }
+    const k = seg(t, 0.4, 3.6)
+    const tiles: [string, number][] = [
+      ['Forge', 44],
+      ['Somnia', 216],
+    ]
+    tiles.forEach(([label, x], i) => {
+      const r: Rect = [x, 40, 140, 204]
+      txt(c, label, x, 24, { size: 11, color: C.muted, weight: 500 })
+      box(c, ...r, { r: 6, fill: C.p2, line: null })
+      if (i === 0) img(c, 'a', ...r, { r: 6, alpha: out(seg(t, 0.2, 0.7)) })
+      else {
+        preview(c, 'p_a', k, ...r, { r: 6 })
+        if (k >= 1) img(c, 'a', ...r, { r: 6, alpha: seg(t, 3.6, 3.9) })
       }
+      frameLine(c, r)
+    })
+    const done = out(seg(t, 3.9, 4.3))
+    if (done > 0) {
+      c.save()
+      c.globalAlpha *= done
+      c.translate(200, 142)
+      c.scale(0.6 + 0.4 * done, 0.6 + 0.4 * done)
+      c.beginPath()
+      c.arc(0, 0, 14, 0, Math.PI * 2)
+      c.fillStyle = C.success
+      c.fill()
+      icon(c, 'check', 0, 0, 18, '#0f0f0f')
+      c.restore()
+    }
+    txt(c, k < 1 ? `seed 4242   step ${Math.round(k * 28)}/28` : 'seed 4242   same image', 200, 270, { size: 11, color: k < 1 ? C.muted : C.text, align: 'center', mono: true })
   },
 }

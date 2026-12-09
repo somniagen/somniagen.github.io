@@ -59,7 +59,7 @@
 
 <section id="start" class="start" aria-labelledby="start-title">
   <h2 id="start-title">Quick start</h2>
-  <p class="lead">Needs git and an NVIDIA GPU with about 12 GB of VRAM.</p>
+  <p class="lead">Needs git and an NVIDIA GPU with about 12 GB of VRAM, or an Apple Silicon Mac with 16 GB or more.</p>
 
   <Segmented items={tabs} bind:value={os} label="Operating system" class="os" />
 
@@ -78,9 +78,6 @@
     <pre><code>{#each commands[os] as line (line)}<span class="line">{line}</span>{'\n'}{/each}</code></pre>
   </Surface>
 
-  {#if os === 'mac'}
-    <p class="note"><span class="icon" aria-hidden="true">warning</span><span>macOS is not officially supported yet. Somnia is built for NVIDIA GPUs.</span></p>
-  {/if}
   <p class="after">
     <span class="icon" aria-hidden="true">open_in_browser</span>
     <span>Opens at <code>http://127.0.0.1:7865</code>. Put checkpoints in <code>./models</code> or point it at your ComfyUI models folder.</span>
@@ -144,7 +141,6 @@
     color: var(--text-faint);
     user-select: none;
   }
-  .note,
   .after {
     display: flex;
     align-items: flex-start;
@@ -154,13 +150,9 @@
     color: var(--text-muted);
     font-size: var(--fs-sm);
   }
-  .note .icon,
   .after .icon {
     flex: none;
     font-size: 18px;
-  }
-  .note .icon {
-    color: var(--warning);
   }
   .after code {
     padding: 1px 5px;

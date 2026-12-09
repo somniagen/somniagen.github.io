@@ -1,4 +1,4 @@
-import { C, H, W, art, type Ctx } from './kit'
+import { C, H, W, loadAll, type Ctx } from './kit'
 import { detailer, forge, grid, hires, speed } from './generate'
 import { autocomplete, boilerplate, weights, wiki } from './prompt'
 import { browse, lora, recreate } from './models'
@@ -24,12 +24,14 @@ export function render(c: Ctx, name: SceneName, t: number, w: number, h: number,
   c.translate((w - W * k) / 2, (h - H * k) / 2)
   c.scale(k, k)
   c.globalAlpha = 1
+  c.filter = 'none'
   s.draw(c, t % s.period)
 }
 
-// canvas text and icons need the webfonts loaded first
+// canvas text and icons need the webfonts, scenes need the renders
+const names = ['a', 'a_base', 'a_sunset', 'a_pink', 'a_cut', 'a_hairmask', 'a_face_lo', 'a_face_hi', 'b', 'b_det', 'b_face_lo', 'b_face_hi', 'c1', 'c2', 'c3', 'var_1', 'var_2', 'var_3', 'grid_3_12', 'grid_3_28', 'grid_6_12', 'grid_9_12', 'grid_9_28', 'p_a', 'p_det', 'p_pink']
 export const assets = Promise.all([
-  art.decode().catch(() => {}),
+  loadAll(names),
   document.fonts.load('20px "Material Symbols Rounded"', 'search'),
   document.fonts.load('500 12px "IBM Plex Sans"'),
 ]).catch(() => {})

@@ -75,7 +75,8 @@
     </div>
   </div>
   <a class="scroll" href="#features" aria-label="Scroll to features">
-    <span class="wheel" aria-hidden="true"></span>
+    <span>Scroll</span>
+    <span class="beam" aria-hidden="true"></span>
   </a>
 </section>
 
@@ -131,7 +132,7 @@
     bottom: 0;
     max-width: 1120px;
     margin: 0 auto;
-    padding: 0 var(--sp-5) clamp(96px, 12vh, 140px);
+    padding: 0 var(--sp-5) clamp(110px, 14vh, 150px);
     opacity: calc(1 - var(--p) * 1.8);
     transform: translateY(calc(var(--p) * -60px));
   }
@@ -171,42 +172,48 @@
   .scroll {
     position: absolute;
     left: 50%;
-    bottom: max(var(--sp-5), env(safe-area-inset-bottom));
-    display: grid;
-    place-items: start center;
-    width: 26px;
-    height: 40px;
-    margin-left: -13px;
-    padding-top: 8px;
-    border: 1.5px solid var(--text-muted);
-    border-radius: 13px;
-    opacity: calc(0.8 - var(--p) * 5);
-    transition: border-color var(--dur) var(--ease);
+    bottom: max(var(--sp-4), env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: var(--sp-2) var(--sp-3);
+    color: var(--text-faint);
+    font-size: var(--fs-xs);
+    letter-spacing: 0.04em;
+    text-decoration: none;
+    transform: translateX(-50%);
+    opacity: calc(1 - var(--p) * 5);
+    transition: color var(--dur) var(--ease);
   }
   .scroll:hover {
-    border-color: var(--text);
+    color: var(--text);
   }
-  .wheel {
-    width: 3px;
-    height: 7px;
-    border-radius: 2px;
-    background: var(--text);
-    animation: wheel 1.8s var(--ease) infinite;
+  .beam {
+    position: relative;
+    width: 1px;
+    height: 44px;
+    overflow: hidden;
+    background: var(--hairline);
   }
-  @keyframes wheel {
+  .beam::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1px;
+    height: 18px;
+    background: linear-gradient(180deg, transparent, var(--text));
+    box-shadow: 0 0 6px var(--text);
+    animation: beam 2.2s var(--ease) infinite;
+  }
+  @keyframes beam {
     0% {
-      transform: translateY(0);
-      opacity: 0;
+      transform: translateY(-18px);
     }
-    25% {
-      opacity: 1;
-    }
-    70% {
-      transform: translateY(12px);
-      opacity: 0;
-    }
+    65%,
     100% {
-      opacity: 0;
+      transform: translateY(44px);
     }
   }
 
@@ -233,8 +240,9 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .wheel {
+    .beam::after {
       animation: none;
+      transform: translateY(13px);
     }
   }
 </style>
