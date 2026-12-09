@@ -1,23 +1,26 @@
-import { C, box, chip, fade, glass, glowBar, icon, img, island, lerp, monitor, out, phone, preview, rr, seg, txt, within, type Ctx, type Rect } from './kit'
+import { C, box, chip, fade, glass, glowBar, homeBar, icon, img, island, lerp, monitor, out, phone, preview, rr, screenRadius, seg, txt, within, type Ctx, type Rect } from './kit'
 import type { Scene } from './index'
 
 // mini generate view: params, preview under the glow bar, recent strip
 function app(c: Ctx, s: Rect, k: number, compact: boolean) {
   c.save()
-  rr(c, ...s, compact ? 12 : 4)
+  rr(c, ...s, compact ? screenRadius(s) : 4)
   c.clip()
   c.fillStyle = C.bg
   c.fillRect(...s)
-  glowBar(c, s[0], s[1], s[2], k, 1.5)
   if (compact) {
-    const pr: Rect = [s[0] + 6, s[1] + 22, s[2] - 12, (s[2] - 12) * 1.46]
-    preview(c, 'p_a', k, ...pr, { r: 5 })
-    if (k >= 1) img(c, 'a', ...pr, { r: 5 })
-    txt(c, k < 1 ? `${Math.round(k * 28)}/28` : 'Done', s[0] + s[2] / 2, pr[1] + pr[3] + 12, { size: 8, color: k < 1 ? C.muted : C.success, align: 'center', mono: true })
-    rr(c, s[0] + 6, s[1] + s[3] - 26, s[2] - 12, 18, 5)
-    c.fillStyle = C.p2
-    c.fill()
+    // below the status bar and island, like the pwa's safe area padding
+    const top = s[1] + s[2] * 0.15
+    glowBar(c, s[0], top, s[2], k, 1.5)
+    const pad = s[2] * 0.06
+    const pr: Rect = [s[0] + pad, top + pad, s[2] - 2 * pad, (s[2] - 2 * pad) * 1.5]
+    preview(c, 'p_a', k, ...pr, { r: 4 })
+    if (k >= 1) img(c, 'a', ...pr, { r: 4 })
+    txt(c, k < 1 ? `${Math.round(k * 28)}/28` : 'Done', s[0] + s[2] / 2, pr[1] + pr[3] + 10, { size: 7.5, color: k < 1 ? C.muted : C.success, align: 'center', mono: true })
+    box(c, s[0] + pad, s[1] + s[3] - s[2] * 0.1 - 16, s[2] - 2 * pad, 14, { r: 4, fill: 'accent', line: null })
+    txt(c, 'Generate', s[0] + s[2] / 2, s[1] + s[3] - s[2] * 0.1 - 8.5, { size: 7, weight: 600, align: 'center', color: '#0f0f0f' })
   } else {
+    glowBar(c, s[0], s[1], s[2], k, 1.5)
     const side = s[2] * 0.26
     for (let i = 0; i < 6; i++) {
       rr(c, s[0] + 8, s[1] + 12 + i * 17, side - 12, 10, 3)
@@ -47,10 +50,11 @@ export const spectate: Scene = {
     app(c, ms, k, false)
     glass(c, ms, 4)
     const py = lerp(320, 64, out(seg(t, 0.4, 1.2)))
-    const ps = phone(c, 296, py, 88, 182)
-    app(c, [ps[0], ps[1] + 10, ps[2], ps[3] - 10], k, true)
+    const ps = phone(c, 294, py, 88)
+    app(c, ps, k, true)
     island(c, ps)
-    glass(c, ps, 13)
+    homeBar(c, ps)
+    glass(c, ps)
     const link = seg(t, 1.2, 1.5)
     if (link > 0) {
       c.save()
@@ -73,41 +77,57 @@ export const notify: Scene = {
   still: 3,
   draw(c, t) {
     c.globalAlpha = fade(t, this.period)
-    const ps = phone(c, 128, 6, 144, 290)
+    const ps = phone(c, 130, 4, 140)
+    const sr = screenRadius(ps)
+    const sw = ps[2]
     c.save()
-    rr(c, ...ps, 24)
+    rr(c, ...ps, sr)
     c.clip()
     img(c, 'c3', ...ps, { crop: [0.25, 0, 0.5, 1], filter: 'brightness(0.5) blur(1.5px)' })
     c.restore()
     island(c, ps)
-    const cx = ps[0] + ps[2] / 2
-    txt(c, '21:47', cx, ps[1] + 62, { size: 38, weight: 500, align: 'center' })
-    txt(c, 'Wednesday 9 December', cx, ps[1] + 90, { size: 10, align: 'center', color: 'rgba(255,255,255,0.75)' })
+    const cx = ps[0] + sw / 2
+    // ios lock screen: small date above a big clock, notifications low, two shortcut buttons
+    txt(c, 'Wednesday 9 December', cx, ps[1] + ps[3] * 0.115, { size: sw * 0.058, weight: 500, align: 'center', color: 'rgba(255,255,255,0.8)' })
+    txt(c, '21:47', cx, ps[1] + ps[3] * 0.2, { size: sw * 0.29, weight: 600, align: 'center' })
     const k = out(seg(t, 1.0, 1.5))
     if (k > 0) {
-      const ny = ps[1] + 112 + 16 * (1 - k)
-      const nx = ps[0] + 7
-      const nw = ps[2] - 14
+      const m = sw * 0.04
+      const nw = sw - 2 * m
+      const u = nw / 100
+      const nh = u * 30
+      const ny = ps[1] + ps[3] * 0.62 + 16 * (1 - k)
+      const nx = ps[0] + m
       const s = within(t, 3.6, 3.9) ? 0.97 : 1
       c.save()
       c.globalAlpha *= k
-      c.translate(nx + nw / 2, ny + 33)
+      c.translate(nx + nw / 2, ny + nh / 2)
       c.scale(s, s)
-      c.translate(-(nx + nw / 2), -(ny + 33))
-      box(c, nx, ny, nw, 66, { r: 14, fill: 'rgba(52,52,52,0.86)', line: 'rgba(255,255,255,0.08)' })
-      box(c, nx + 9, ny + 9, 17, 17, { r: 4, fill: '#f2f2f2', line: null })
-      icon(c, 'bedtime', nx + 17.5, ny + 17.5, 12, '#0f0f0f')
-      txt(c, 'Somnia', nx + 32, ny + 18, { size: 9, weight: 600 })
-      txt(c, 'now', nx + nw - 10, ny + 18, { size: 8, color: 'rgba(255,255,255,0.6)', align: 'right' })
-      txt(c, 'Queue finished', nx + 10, ny + 38, { size: 10, weight: 600 })
-      txt(c, '12 images ready', nx + 10, ny + 53, { size: 9, color: 'rgba(255,255,255,0.7)' })
-      img(c, 'a', nx + nw - 38, ny + 30, 28, 28, { r: 5, crop: [0.15, 0.02, 0.7, 0.5] })
+      c.translate(-(nx + nw / 2), -(ny + nh / 2))
+      box(c, nx, ny, nw, nh, { r: u * 8, fill: 'rgba(60,60,60,0.8)', line: 'rgba(255,255,255,0.08)' })
+      box(c, nx + u * 5, ny + (nh - u * 15) / 2, u * 15, u * 15, { r: u * 3.6, fill: 'accent', line: null })
+      icon(c, 'bedtime', nx + u * 12.5, ny + nh / 2, u * 10, '#0f0f0f')
+      const tx = nx + u * 24
+      txt(c, 'Somnia', tx, ny + u * 9.5, { size: u * 6.4, weight: 600 })
+      txt(c, 'now', nx + nw - u * 5, ny + u * 9.5, { size: u * 5.4, color: 'rgba(255,255,255,0.55)', align: 'right' })
+      txt(c, 'Queue finished,', tx, ny + u * 17, { size: u * 6, color: 'rgba(255,255,255,0.85)' })
+      txt(c, '12 images ready', tx, ny + u * 24, { size: u * 6, color: 'rgba(255,255,255,0.85)' })
+      img(c, 'a', nx + nw - u * 18, ny + u * 13, u * 13, u * 13, { r: u * 2.6, crop: [0.15, 0.02, 0.7, 0.5] })
       c.restore()
     }
-    rr(c, cx - 26, ps[1] + ps[3] - 9, 52, 3.5, 2)
-    c.fillStyle = 'rgba(255,255,255,0.8)'
-    c.fill()
-    glass(c, ps, 24)
+    const bd = sw * 0.13
+    for (const [bx, ic] of [
+      [ps[0] + sw * 0.17, 'flashlight_on'],
+      [ps[0] + sw * 0.83, 'photo_camera'],
+    ] as [number, string][]) {
+      c.beginPath()
+      c.arc(bx, ps[1] + ps[3] - sw * 0.2, bd / 2, 0, Math.PI * 2)
+      c.fillStyle = 'rgba(40,40,40,0.7)'
+      c.fill()
+      icon(c, ic, bx, ps[1] + ps[3] - sw * 0.2, bd * 0.5, 'rgba(255,255,255,0.9)')
+    }
+    homeBar(c, ps)
+    glass(c, ps)
   },
 }
 
@@ -176,7 +196,7 @@ export const plugins: Scene = {
         c.fillStyle = C.p3
         c.fill()
       })
-      chip(c, 'Run', 318, 248, { icon: 'play_arrow', fill: '#f2f2f2', color: '#0f0f0f', h: 24, size: 11 })
+      chip(c, 'Run', 318, 248, { icon: 'play_arrow', fill: 'accent', color: '#0f0f0f', h: 24, size: 11 })
       c.restore()
     }
   },

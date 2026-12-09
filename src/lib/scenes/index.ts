@@ -18,6 +18,8 @@ export type SceneName = keyof typeof scenes
 export function render(c: Ctx, name: SceneName, t: number, w: number, h: number, dpr: number) {
   const s = scenes[name]
   c.setTransform(dpr, 0, 0, dpr, 0, 0)
+  c.imageSmoothingEnabled = true
+  c.imageSmoothingQuality = 'high'
   c.fillStyle = C.bg
   c.fillRect(0, 0, w, h)
   const k = Math.min(w / W, h / H)
@@ -33,5 +35,6 @@ const names = ['a', 'a_base', 'a_sunset', 'a_pink', 'a_cut', 'a_hairmask', 'a_fa
 export const assets = Promise.all([
   loadAll(names),
   document.fonts.load('20px "Material Symbols Rounded"', 'search'),
-  document.fonts.load('500 12px "IBM Plex Sans"'),
+  ...['400', '500', '600'].map((w) => document.fonts.load(`${w} 12px "IBM Plex Sans"`)),
+  ...['400', '500'].map((w) => document.fonts.load(`${w} 12px "IBM Plex Mono"`)),
 ]).catch(() => {})

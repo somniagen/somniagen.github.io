@@ -3,11 +3,11 @@ export const W = 400
 export const H = 300
 
 export const C = {
-  bg: '#101010',
-  p1: '#171717',
-  p2: '#1f1f1f',
-  p3: '#292929',
-  p4: '#343434',
+  bg: '#0f0f0f',
+  p1: '#151515',
+  p2: '#1b1b1b',
+  p3: '#232323',
+  p4: '#2c2c2c',
   line: 'rgba(255,255,255,0.09)',
   text: '#f2f2f2',
   muted: '#a0a0a0',
@@ -56,8 +56,9 @@ export function loadAll(names: string[]) {
 export const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 export const seg = (t: number, a: number, b: number) => clamp01((t - a) / (b - a))
 export const lerp = (a: number, b: number, k: number) => a + (b - a) * k
-export const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2)
-export const out = (k: number) => 1 - Math.pow(1 - k, 3)
+export const ease = (k: number) => (k < 0.5 ? 8 * k ** 4 : 1 - Math.pow(-2 * k + 2, 4) / 2)
+export const out = (k: number) => 1 - Math.pow(1 - k, 4)
+export const expo = (k: number) => (k >= 1 ? 1 : 1 - Math.pow(2, -10 * k))
 export const back = (k: number) => 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2)
 // fades a looping scene in at its start and out before it wraps
 export const fade = (t: number, period: number, len = 0.4) => Math.min(seg(t, 0, len), 1 - seg(t, period - len, period))
@@ -68,8 +69,18 @@ export function rr(c: Ctx, x: number, y: number, w: number, h: number, r: number
   c.roundRect(x, y, w, h, r)
 }
 
+// the app's gradient fills (--grad-accent, --grad-3, --grad-4) with their top sheen
+const FILLS: Record<string, [string, string, string]> = {
+  accent: ['#ffffff', '#cfcfcf', 'rgba(255,255,255,0.5)'],
+  'accent-hot': ['#dcdcdc', '#b4b4b4', 'rgba(255,255,255,0.35)'],
+  raised: ['#2a2a2a', '#1f1f1f', 'rgba(255,255,255,0.07)'],
+  'raised-hot': ['#343434', '#282828', 'rgba(255,255,255,0.09)'],
+}
 export function box(c: Ctx, x: number, y: number, w: number, h: number, o: { r?: number | number[]; fill?: string | CanvasGradient; line?: string | null; shadow?: boolean } = {}) {
-  const { r = 6, fill = C.p1, line = C.line, shadow = false } = o
+  const { r = 6, line = C.line, shadow = false } = o
+  let fill = o.fill ?? C.p1
+  const named = typeof fill === 'string' ? FILLS[fill] : undefined
+  if (named) fill = grad(c, y, h, named[0], named[1])
   rr(c, x, y, w, h, r)
   c.save()
   if (shadow) {
@@ -80,6 +91,14 @@ export function box(c: Ctx, x: number, y: number, w: number, h: number, o: { r?:
   c.fillStyle = fill
   c.fill()
   c.restore()
+  if (named) {
+    c.save()
+    rr(c, x, y, w, h, r)
+    c.clip()
+    c.fillStyle = named[2]
+    c.fillRect(x, y, w, 1)
+    c.restore()
+  }
   if (line) {
     c.strokeStyle = line
     c.lineWidth = 1
@@ -96,7 +115,7 @@ export function grad(c: Ctx, y: number, h: number, a = '#2a2a2a', b = '#1f1f1f')
 
 type TextOpts = { size?: number; color?: string; weight?: number; align?: CanvasTextAlign; mono?: boolean }
 export function font(size = 11, weight = 400, mono = false) {
-  return `${weight} ${size}px ${mono ? 'ui-monospace, "Cascadia Mono", Menlo, monospace' : '"IBM Plex Sans", system-ui, sans-serif'}`
+  return `${weight} ${size}px ${mono ? '"IBM Plex Mono", ui-monospace, monospace' : '"IBM Plex Sans", system-ui, sans-serif'}`
 }
 export function txt(c: Ctx, s: string, x: number, y: number, o: TextOpts = {}) {
   const { size = 11, color = C.text, weight = 400, align = 'left', mono = false } = o
@@ -210,18 +229,16 @@ export function checker(c: Ctx, x: number, y: number, w: number, h: number, s = 
   c.restore()
 }
 
-// pointer with a soft shadow; press draws a ring that grows out
-export function cursor(c: Ctx, x: number, y: number, press = -1) {
+// pointer that leans with its velocity and squashes on press, clicks leave osu style ripples
+let vel: [number, number] = [0, 0]
+export function cursor(c: Ctx, x: number, y: number, press = -1, held = false) {
   c.save()
-  if (press >= 0 && press < 1) {
-    c.beginPath()
-    c.arc(x, y, 6 + press * 14, 0, Math.PI * 2)
-    c.strokeStyle = `rgba(255,255,255,${0.5 * (1 - press)})`
-    c.lineWidth = 2
-    c.stroke()
-  }
+  if (press >= 0 && press < 1) ripple(c, x, y, press)
   c.translate(x, y)
-  const s = press >= 0 && press < 0.35 ? 0.9 : 1
+  c.rotate(Math.max(-0.45, Math.min(0.45, -vel[0] * 0.0009 + vel[1] * 0.0003)))
+  let s = 1
+  if (held) s = 0.86
+  else if (press >= 0 && press < 1) s = 1 - 0.16 * (press < 0.06 ? press / 0.06 : Math.exp(-7 * (press - 0.06)) * Math.cos(15 * (press - 0.06)))
   c.scale(s, s)
   c.beginPath()
   c.moveTo(0, 0)
@@ -235,9 +252,9 @@ export function cursor(c: Ctx, x: number, y: number, press = -1) {
   c.lineTo(12.2, 11.6)
   c.closePath()
   c.shadowColor = 'rgba(0,0,0,0.5)'
-  c.shadowBlur = 5
-  c.shadowOffsetY = 1.5
-  c.fillStyle = '#111'
+  c.shadowBlur = 6
+  c.shadowOffsetY = 2
+  c.fillStyle = held ? '#2a2a2a' : '#111'
   c.fill()
   c.shadowColor = 'transparent'
   c.lineJoin = 'round'
@@ -246,11 +263,30 @@ export function cursor(c: Ctx, x: number, y: number, press = -1) {
   c.stroke()
   c.restore()
 }
-// 0..1 ring progress for a click at time `at`
-export const click = (t: number, at: number, len = 0.45) => (t >= at && t < at + len ? (t - at) / len : -1)
 
-// cursor keyframes [time, x, y], eased between
-export function track(t: number, keys: [number, number, number][]): [number, number] {
+function ripple(c: Ctx, x: number, y: number, p: number) {
+  const flash = 1 - seg(p, 0, 0.3)
+  if (flash > 0) {
+    c.beginPath()
+    c.arc(x, y, 3 + 9 * expo(p * 2), 0, Math.PI * 2)
+    c.fillStyle = `rgba(255,255,255,${0.28 * flash})`
+    c.fill()
+  }
+  const ring = (k: number, r: number, w: number, a: number) => {
+    if (k <= 0 || k >= 1) return
+    c.beginPath()
+    c.arc(x, y, 4 + r * expo(k), 0, Math.PI * 2)
+    c.strokeStyle = `rgba(255,255,255,${a * (1 - k) ** 2})`
+    c.lineWidth = w * (1 - k) + 0.5
+    c.stroke()
+  }
+  ring(p, 26, 2.6, 0.9)
+  ring(seg(p, 0.12, 1), 15, 1.6, 0.5)
+}
+// 0..1 ripple progress for a click at time `at`
+export const click = (t: number, at: number, len = 0.65) => (t >= at && t < at + len ? (t - at) / len : -1)
+
+function aim(t: number, keys: [number, number, number][]): [number, number] {
   if (t <= keys[0][0]) return [keys[0][1], keys[0][2]]
   for (let i = 1; i < keys.length; i++) {
     const [ta, xa, ya] = keys[i - 1]
@@ -262,6 +298,28 @@ export function track(t: number, keys: [number, number, number][]): [number, num
   }
   const l = keys[keys.length - 1]
   return [l[1], l[2]]
+}
+
+// cursor keyframes [time, x, y]; a damped spring chases the eased path so moves
+// carry a little weight and settle with a slight overshoot. simulated from the
+// first key so any t renders the same frame
+export function track(t: number, keys: [number, number, number][]): [number, number] {
+  const w = 22
+  const z = 0.62
+  const dt = 1 / 240
+  let [x, y] = aim(keys[0][0], keys)
+  let vx = 0
+  let vy = 0
+  for (let s = keys[0][0]; s < t; s += dt) {
+    const h = Math.min(dt, t - s)
+    const [tx, ty] = aim(s + h, keys)
+    vx += (w * w * (tx - x) - 2 * z * w * vx) * h
+    vy += (w * w * (ty - y) - 2 * z * w * vy) * h
+    x += vx * h
+    y += vy * h
+  }
+  vel = [vx, vy]
+  return [x, y]
 }
 
 export function along(pts: [number, number][], k: number): [number, number] {
@@ -306,7 +364,7 @@ export function bar(c: Ctx, x: number, y: number, w: number, k: number, color = 
 }
 
 export function chip(c: Ctx, label: string, x: number, y: number, o: { color?: string; fill?: string; size?: number; icon?: string; h?: number } = {}) {
-  const { color = C.text, fill = C.p3, size = 10, h = 20 } = o
+  const { color = C.text, fill = 'raised', size = 10, h = 20 } = o
   const tw = measure(c, label, size, 500)
   const iw = o.icon ? size + 5 : 0
   const w = tw + 16 + iw
@@ -419,29 +477,50 @@ export function monitor(c: Ctx, x: number, y: number, w: number, h: number): Rec
   return s
 }
 
-// phone with a rounded body, side buttons and an island; returns the screen rect
-export function phone(c: Ctx, x: number, y: number, w: number, h: number): Rect {
-  const r = w * 0.19
-  c.fillStyle = '#2b2b2b'
-  rr(c, x - 1.5, y + h * 0.2, 3, h * 0.1, 1.5)
-  c.fill()
-  rr(c, x + w - 1.5, y + h * 0.26, 3, h * 0.16, 1.5)
-  c.fill()
-  const rim = c.createLinearGradient(x, y, x + w, y + h)
-  rim.addColorStop(0, '#4a4a4a')
-  rim.addColorStop(0.5, '#1c1c1c')
-  rim.addColorStop(1, '#3a3a3a')
-  box(c, x, y, w, h, { r, fill: rim, line: null, shadow: true })
-  box(c, x + 2, y + 2, w - 4, h - 4, { r: r - 2, fill: '#030303', line: null })
-  const s: Rect = [x + 5, y + 5, w - 10, h - 10]
+// iphone pro proportions, everything scaled from the body width so it holds at any size:
+// body 71.9 x 150 mm, screen 1206 x 2622, island 126 x 37 pt on a 402 pt wide screen
+export const PHONE_ASPECT = 150 / 71.9
+export const screenRadius = (s: Rect) => s[2] * 0.137
+export function phone(c: Ctx, x: number, y: number, w: number): Rect {
+  const h = w * PHONE_ASPECT
+  const rim = w * 0.012
+  const bezel = w * 0.022
+  const s: Rect = [x + rim + bezel, y + rim + bezel, w - 2 * (rim + bezel), h - 2 * (rim + bezel)]
+  const sr = screenRadius(s)
+  // side buttons: action + volume on the left, power and camera control on the right
+  c.fillStyle = '#3a3a3a'
+  const btn = (bx: number, by: number, bh: number) => {
+    rr(c, bx, y + h * by, w * 0.014, h * bh, w * 0.007)
+    c.fill()
+  }
+  btn(x - w * 0.009, 0.17, 0.045)
+  btn(x - w * 0.009, 0.25, 0.075)
+  btn(x - w * 0.009, 0.345, 0.075)
+  btn(x + w - w * 0.005, 0.27, 0.11)
+  btn(x + w - w * 0.005, 0.56, 0.05)
+  const metal = c.createLinearGradient(x, y, x + w, y + h)
+  metal.addColorStop(0, '#5a5a5a')
+  metal.addColorStop(0.45, '#262626')
+  metal.addColorStop(1, '#474747')
+  box(c, x, y, w, h, { r: sr + rim + bezel, fill: metal, line: null, shadow: true })
+  box(c, x + rim, y + rim, w - 2 * rim, h - 2 * rim, { r: sr + bezel, fill: '#020202', line: null })
   return s
 }
 export function island(c: Ctx, s: Rect) {
-  rr(c, s[0] + s[2] / 2 - s[2] * 0.16, s[1] + 5, s[2] * 0.32, 8, 4)
+  const w = s[2] * 0.313
+  const h = s[2] * 0.092
+  rr(c, s[0] + (s[2] - w) / 2, s[1] + s[2] * 0.027, w, h, h / 2)
   c.fillStyle = '#000'
   c.fill()
 }
-export function glass(c: Ctx, s: Rect, r: number) {
+export function homeBar(c: Ctx, s: Rect, color = 'rgba(255,255,255,0.85)') {
+  const w = s[2] * 0.36
+  const h = Math.max(1.5, s[2] * 0.0125)
+  rr(c, s[0] + (s[2] - w) / 2, s[1] + s[3] - s[2] * 0.02 - h, w, h, h / 2)
+  c.fillStyle = color
+  c.fill()
+}
+export function glass(c: Ctx, s: Rect, r = screenRadius(s)) {
   c.save()
   rr(c, ...s, r)
   c.clip()

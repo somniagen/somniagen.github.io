@@ -21,6 +21,11 @@ function menu(c: Ctx, x: number, y: number, items: [string, string][], sel: numb
   c.save()
   c.globalAlpha *= k
   const yy = y + 6 * (1 - k)
+  // grows from its top left corner like a popover
+  const sc = 0.96 + 0.04 * k
+  c.translate(x, yy)
+  c.scale(sc, sc)
+  c.translate(-x, -yy)
   box(c, x, yy, 176, items.length * 24 + 8, { r: 7, fill: C.p2, shadow: true })
   items.forEach(([name, count], i) => {
     const iy = yy + 4 + i * 24
@@ -98,7 +103,7 @@ export const wiki: Scene = {
       let x = card.x + 14
       for (const r of ['hair ribbon', 'long hair', 'hair bow']) {
         const hot = r === 'hair ribbon' && within(t, 3.0, 3.6)
-        x += chip(c, r, x, y + 106, { color: C.general, icon: 'add', fill: hot ? C.p4 : C.p3, h: 24 }) + 6
+        x += chip(c, r, x, y + 106, { color: C.general, icon: 'add', fill: hot ? 'raised-hot' : 'raised', h: 24 }) + 6
       }
       c.restore()
     }
@@ -174,7 +179,7 @@ export const boilerplate: Scene = {
       c.globalAlpha *= bar
       box(c, bx, by, 132, 34, { r: 7, fill: C.p3, shadow: true })
       const hot = within(t, 3.5, 3.8)
-      box(c, bx + 4, by + 4, 60, 26, { r: 5, fill: hot ? '#cfcfcf' : '#f2f2f2', line: null })
+      box(c, bx + 4, by + 4, 60, 26, { r: 5, fill: hot ? 'accent-hot' : 'accent', line: null })
       icon(c, 'lock', bx + 18, by + 17, 14, '#0f0f0f')
       txt(c, 'Lock', bx + 28, by + 17.5, { size: 11, weight: 600, color: '#0f0f0f' })
       icon(c, 'remove', bx + 82, by + 17, 15, C.muted)
@@ -198,7 +203,7 @@ export const boilerplate: Scene = {
       [4.0, x0 + hw / 2 - 30, 146],
       [4.9, 330, 300],
     ])
-    cursor(c, cx, cy, within(t, 0.9, 2.2) ? 0.2 : click(t, 3.5))
+    cursor(c, cx, cy, Math.max(click(t, 0.9), click(t, 3.5)), within(t, 0.96, 2.2))
   },
 }
 

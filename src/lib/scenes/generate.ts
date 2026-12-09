@@ -1,4 +1,4 @@
-import { C, bar, box, chip, ease, fade, geo, icon, img, lerp, out, preview, rr, seg, txt, type Ctx, type Rect } from './kit'
+import { C, back, bar, box, chip, ease, fade, geo, icon, img, lerp, out, preview, rr, seg, txt, type Ctx, type Rect } from './kit'
 import type { Scene } from './index'
 
 function frameLine(c: Ctx, r: Rect, rad = 6) {
@@ -140,7 +140,7 @@ export const detailer: Scene = {
     if (pasted > 0) {
       c.save()
       c.globalAlpha *= pasted
-      chip(c, 'Pasted back', 236, 140, { icon: 'check', fill: C.p3, color: C.success, size: 11, h: 26 })
+      chip(c, 'Pasted back', 236, 140, { icon: 'check', color: C.success, size: 11, h: 26 })
       c.restore()
     }
   },
@@ -260,7 +260,8 @@ export const forge: Scene = {
       c.save()
       c.globalAlpha *= done
       c.translate(200, 142)
-      c.scale(0.6 + 0.4 * done, 0.6 + 0.4 * done)
+      const pop = back(seg(t, 3.9, 4.45))
+      c.scale(pop, pop)
       c.beginPath()
       c.arc(0, 0, 14, 0, Math.PI * 2)
       c.fillStyle = C.success

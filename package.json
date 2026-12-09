@@ -18,6 +18,7 @@
     "vite": "^7.1.0"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/ibm-plex-sans": "^5.2.6",
     "material-symbols": "^0.35.0"
   }

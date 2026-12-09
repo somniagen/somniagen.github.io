@@ -9,6 +9,7 @@
   let active = $state(0)
   let progress = $state(0)
   let hovered = $state(false)
+  let still = $state(false)
   let focused = $state(false)
   let root: HTMLElement
   let tabs: HTMLButtonElement[] = $state([])
@@ -26,6 +27,9 @@
 
   $effect(() => {
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => (still = motion.matches)
+    sync()
+    motion.addEventListener('change', sync)
     let visible = false
     let raf = 0
     let last = 0
@@ -36,7 +40,7 @@
       last = now
       const t = tabs[active]
       if (t && (t.offsetTop !== mark.top || t.offsetHeight !== mark.height)) mark = { top: t.offsetTop, height: t.offsetHeight }
-      if (visible && !hovered && !focused && !motion.matches && !document.hidden) {
+      if (visible && !hovered && !focused && !still && !document.hidden) {
         // one loop of the scene, then the next card
         progress = Math.min(1, progress + dt / scenes[group.features[active].scene].period)
         if (progress >= 1) go(active + 1)
@@ -50,6 +54,7 @@
     return () => {
       cancelAnimationFrame(raf)
       io.disconnect()
+      motion.removeEventListener('change', sync)
     }
   })
 
@@ -138,7 +143,7 @@
         class:front={s === 0}
         class:gone={s > 2}
       >
-        <SceneCanvas name={f.scene} active={s === 0} />
+        <SceneCanvas name={f.scene} t={s === 0 && !still ? progress * scenes[f.scene].period : scenes[f.scene].still} />
         {#if s !== 0}
           <button class="peek" tabindex="-1" aria-label="Show {f.title}" onclick={() => go(i)}></button>
         {/if}
@@ -212,9 +217,6 @@
     border-radius: 1px;
     background: var(--surface-4);
     overflow: hidden;
-    transition:
-      transform 420ms var(--ease),
-      height 420ms var(--ease);
   }
   .fill {
     position: absolute;
@@ -256,8 +258,8 @@
     line-height: 1.5;
     opacity: 0;
     transition:
-      grid-template-rows 360ms var(--ease),
-      opacity 360ms var(--ease);
+      grid-template-rows 480ms var(--ease-glide),
+      opacity 480ms var(--ease-glide);
   }
   .text > span {
     overflow: hidden;
@@ -299,9 +301,9 @@
     transform-origin: calc(50% + 50% * var(--dir)) 50%;
     filter: brightness(calc(1 - var(--s) * 0.28));
     transition:
-      transform 560ms var(--ease),
-      filter 560ms var(--ease),
-      opacity 560ms var(--ease);
+      transform 760ms var(--ease-glide),
+      filter 760ms var(--ease-glide),
+      opacity 600ms var(--ease-glide);
   }
   .flip .card {
     --dir: -1;

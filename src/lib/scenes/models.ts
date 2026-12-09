@@ -22,7 +22,7 @@ export const browse: Scene = {
     }
     let x = 246
     x += chip(c, 'LoRA', x, 21, { fill: C.p4 }) + 6
-    chip(c, 'Illustrious', x, 21, { fill: C.p3, color: C.muted })
+    chip(c, 'Illustrious', x, 21, { color: C.muted })
     cards.forEach((m, i) => {
       const a = out(seg(t, 0.3 + i * 0.12, 0.8 + i * 0.12))
       const cx = 24 + i * 120
@@ -36,7 +36,7 @@ export const browse: Scene = {
       if (i === 0) {
         const k = seg(t, 1.9, 4.2)
         if (k <= 0) {
-          box(c, cx + 80, cy + 100, 26, 26, { r: 6, fill: within(t, 1.7, 1.9) ? '#cfcfcf' : '#f2f2f2', line: null })
+          box(c, cx + 80, cy + 100, 26, 26, { r: 6, fill: within(t, 1.7, 1.9) ? 'accent-hot' : 'accent', line: null })
           icon(c, 'download', cx + 93, cy + 113, 16, '#0f0f0f')
         } else if (k < 1) {
           box(c, cx + 6, cy + 104, 100, 22, { r: 5, fill: 'rgba(0,0,0,0.72)', line: null })
@@ -84,7 +84,7 @@ export const recreate: Scene = {
     c.globalAlpha = fade(t, this.period)
     img(c, 'c2', 24, 22, 130, 190, { r: 7 })
     const hot = within(t, 1.0, 1.25)
-    box(c, 24, 222, 130, 32, { r: 6, fill: hot ? '#cfcfcf' : '#f2f2f2', line: null })
+    box(c, 24, 222, 130, 32, { r: 6, fill: hot ? 'accent-hot' : 'accent', line: null })
     icon(c, 'auto_awesome', 52, 238, 15, '#0f0f0f')
     txt(c, 'Use all', 64, 238.5, { size: 12, weight: 600, color: '#0f0f0f' })
     const rows: [string, string][] = [
@@ -124,7 +124,7 @@ export const recreate: Scene = {
         txt(c, 'Dark Lines, 4x upscaler', 180, 236, { size: 10, color: C.muted })
         if (inst > 0) bar(c, 180, 245, 184, inst, C.warn, 3)
         else {
-          box(c, 292, 200, 76, 24, { r: 5, fill: within(t, 3.6, 3.85) ? '#cfcfcf' : '#f2f2f2', line: null })
+          box(c, 292, 200, 76, 24, { r: 5, fill: within(t, 3.6, 3.85) ? 'accent-hot' : 'accent', line: null })
           txt(c, 'Install all', 330, 212.5, { size: 10, weight: 600, align: 'center', color: '#0f0f0f' })
         }
       }
@@ -179,29 +179,35 @@ export const lora: Scene = {
   still: 3.4,
   draw(c, t) {
     c.globalAlpha = fade(t, this.period)
-    const v = t < 1.6 ? 0.8 : t < 2.8 ? lerp(0.8, -0.6, ease(seg(t, 1.6, 2.8))) : t < 4.6 ? -0.6 : lerp(-0.6, 0.8, ease(seg(t, 4.6, 5.6)))
-    const drag = within(t, 1.5, 3.6) || within(t, 4.5, 5.7)
+    // the cursor drives the knob while it holds it
+    const at = (u: number) => 90 + ((u + 2) / 4) * 210
+    const [cx, cy] = track(t, [
+      [0, 330, 300],
+      [1.2, at(0.8), 78],
+      [1.6, at(0.8), 78],
+      [2.8, at(-0.6), 78],
+      [4.6, at(-0.6), 78],
+      [5.6, at(0.8), 78],
+      [5.9, at(0.8), 78],
+      [6.8, 340, 310],
+    ])
+    const drag = within(t, 1.5, 3.6) || within(t, 4.5, 5.75)
+    const v = within(t, 1.5, 5.75) ? Math.max(-2, Math.min(2, ((cx - 90) / 210) * 4 - 2)) : 0.8
     const rows: { pic: string; name: string; v: number; drag: boolean }[] = [
       { pic: 'c3', name: 'Flat Color', v, drag },
       { pic: 'c2', name: 'Dark Lines', v: 0.6, drag: false },
     ]
-    let knob = 0
     rows.forEach((r, i) => {
       const y = 22 + i * 104
       box(c, 24, y, 352, 92, { r: 8, fill: C.p1 })
       img(c, r.pic, 36, y + 12, 40, 52, { r: 5 })
       txt(c, r.name, 88, y + 22, { size: 12, weight: 500 })
       txt(c, 'Illustrious', 88, y + 38, { size: 9, color: C.faint })
-      const k = slider(c, 90, y + 56, 210, r.v, r.drag)
-      if (i === 0) knob = k
+      slider(c, 90, y + 56, 210, r.v, r.drag)
     })
     txt(c, 'Trigger words', 24, 248, { size: 10, color: C.faint })
     let x = 24
     for (const w of ['flat color', 'no lineart']) x += chip(c, w, x, 260, { color: C.lora, icon: 'add', h: 24 }) + 6
-    const [cx, cy] = track(t, [
-      [0, 330, 300],
-      [1.4, knob, 78],
-    ])
-    if (t > 0.6) cursor(c, t > 1.4 ? knob : cx, t > 1.4 ? 78 : cy, drag ? 0.2 : -1)
+    if (t > 0.5) cursor(c, cx, cy, Math.max(click(t, 1.45), click(t, 4.45)), drag)
   },
 }

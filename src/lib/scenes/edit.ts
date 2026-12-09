@@ -4,6 +4,54 @@ import type { Scene } from './index'
 // tinted fill and edge ring made once from the real hair segmentation
 let tint: HTMLCanvasElement | null = null
 let ring: HTMLCanvasElement | null = null
+// a zigzag scribble laid over the hair, normalized to the visible crop
+let stroke: [number, number][] = []
+const CROP_H = 1024 / 1536
+function scribble(m: HTMLImageElement) {
+  const w = 96
+  const h = Math.round((w * m.naturalHeight) / m.naturalWidth)
+  const cv = document.createElement('canvas')
+  cv.width = w
+  cv.height = h
+  const x = cv.getContext('2d', { willReadFrequently: true })!
+  x.drawImage(m, 0, 0, w, h)
+  const d = x.getImageData(0, 0, w, h).data
+  const on = (i: number, j: number) => d[(j * w + i) * 4 + 3] > 140
+  const maxJ = Math.floor(h * CROP_H)
+  let top = -1
+  let bot = -1
+  for (let j = 0; j < maxJ; j++)
+    for (let i = 0; i < w; i++)
+      if (on(i, j)) {
+        if (top < 0) top = j
+        bot = j
+        break
+      }
+  if (top < 0) return
+  const rows = 7
+  const pts: [number, number][] = []
+  for (let r = 0; r < rows; r++) {
+    const j = Math.round(top + (bot - top) * (0.1 + (0.72 * r) / (rows - 1)))
+    // the widest run of hair on this row
+    let best: [number, number] = [0, 0]
+    let start = -1
+    for (let i = 0; i <= w; i++) {
+      const v = i < w && on(i, j)
+      if (v && start < 0) start = i
+      if (!v && start >= 0) {
+        if (i - start > best[1] - best[0]) best = [start, i]
+        start = -1
+      }
+    }
+    const inset = (best[1] - best[0]) * 0.18
+    const a = (best[0] + inset) / w
+    const b = (best[1] - inset) / w
+    const y = j / h / CROP_H
+    pts.push(r % 2 ? [b, y] : [a, y])
+    pts.push(r % 2 ? [a, y + 0.02] : [b, y + 0.02])
+  }
+  stroke = pts
+}
 function maskArt() {
   const m = pic('a_hairmask')
   if (tint || !m.complete || !m.naturalWidth) return
@@ -27,6 +75,7 @@ function maskArt() {
   bc.fillRect(0, 0, b.width, b.height)
   tint = a
   ring = b
+  scribble(m)
 }
 
 export const inpaint: Scene = {
@@ -36,7 +85,7 @@ export const inpaint: Scene = {
     c.globalAlpha = fade(t, this.period)
     maskArt()
     const im: Rect = [24, 24, 252, 252]
-    const crop: Rect = [0, 0, 1, 1024 / 1536]
+    const crop: Rect = [0, 0, 1, CROP_H]
     img(c, 'a_base', ...im, { r: 6, crop })
     // the inpaint crop somnia rendered, in the square's space
     const g = geo().area
@@ -51,41 +100,48 @@ export const inpaint: Scene = {
       c.restore()
     }
     if (doneK > 0) img(c, 'a_pink', ...im, { r: 6, crop, alpha: doneK })
-    // scribble
-    const pts: [number, number][] = [
-      [0.32, 0.14],
-      [0.62, 0.08],
-      [0.78, 0.26],
-      [0.4, 0.3],
-      [0.24, 0.52],
-      [0.36, 0.72],
-      [0.7, 0.5],
-      [0.82, 0.7],
-    ].map(([x, y]) => [im[0] + im[2] * x, im[1] + im[3] * y])
-    const k = seg(t, 0.5, 2.3)
-    const snap = ease(seg(t, 2.3, 2.8))
+    // the smart brush: a quick scribble on the hair, the selection snaps to its edges live
+    const pts = stroke.map(([x, y]): [number, number] => [im[0] + im[2] * x, im[1] + im[3] * y])
+    const k = ease(seg(t, 0.5, 2.4))
+    const snap = ease(seg(t, 2.4, 2.9))
     const overlay = (1 - seg(t, 3.6, 4.0)) * (1 - doneK)
-    if (k > 0 && snap < 1) {
-      c.save()
-      c.globalAlpha *= 1 - snap
-      c.strokeStyle = 'rgba(229,83,75,0.5)'
-      c.lineWidth = 26
-      c.lineCap = 'round'
-      c.lineJoin = 'round'
-      c.beginPath()
-      for (let i = 0; i <= 60 * k; i++) {
-        const [x, y] = along(pts, i / 60)
-        i ? c.lineTo(x, y) : c.moveTo(x, y)
+    const n = 80
+    if (pts.length > 1 && k > 0 && tint && ring) {
+      const sel = () => {
+        img(c, tint!, ...im, { r: 6, crop })
+        c.globalAlpha *= 0.55 + 0.35 * Math.sin(t * 5)
+        img(c, ring!, ...im, { r: 6, crop })
       }
-      c.stroke()
-      c.restore()
-    }
-    if (snap > 0 && tint && ring) {
       c.save()
-      c.globalAlpha *= snap * Math.max(overlay, 0)
-      img(c, tint, ...im, { r: 6, crop })
-      c.globalAlpha *= 0.55 + 0.35 * Math.sin(t * 5)
-      img(c, ring, ...im, { r: 6, crop })
+      c.globalAlpha *= Math.max(overlay, 0)
+      if (snap < 1) {
+        // live: only the hair near what has been brushed so far
+        c.save()
+        c.beginPath()
+        const reach = 30 + 200 * snap
+        for (let i = 0; i <= n * k; i++) {
+          const [x, y] = along(pts, i / n)
+          c.moveTo(x + reach, y)
+          c.arc(x, y, reach, 0, Math.PI * 2)
+        }
+        c.clip()
+        sel()
+        c.restore()
+        c.save()
+        c.globalAlpha *= 0.5 * (1 - snap)
+        c.strokeStyle = '#fff'
+        c.lineWidth = 2
+        c.lineCap = 'round'
+        c.lineJoin = 'round'
+        c.setLineDash([1, 5])
+        c.beginPath()
+        for (let i = 0; i <= n * k; i++) {
+          const [x, y] = along(pts, i / n)
+          i ? c.lineTo(x, y) : c.moveTo(x, y)
+        }
+        c.stroke()
+        c.restore()
+      } else sel()
       c.restore()
     }
     if (t > 3.2 && doneK < 1) {
@@ -98,13 +154,17 @@ export const inpaint: Scene = {
       c.strokeRect(area[0] + 0.5, area[1] + 0.5, area[2] - 1, area[3] - 1)
       c.restore()
     }
-    if (k > 0 && k < 1) {
+    if (pts.length > 1 && k > 0 && k < 1) {
       const [bx, by] = along(pts, k)
       c.beginPath()
-      c.arc(bx, by, 13, 0, Math.PI * 2)
-      c.strokeStyle = '#fff'
+      c.arc(bx, by, 11, 0, Math.PI * 2)
+      c.strokeStyle = 'rgba(255,255,255,0.9)'
       c.lineWidth = 1.2
       c.stroke()
+      c.beginPath()
+      c.arc(bx, by, 1.5, 0, Math.PI * 2)
+      c.fillStyle = '#fff'
+      c.fill()
     }
     // side panel
     box(c, 290, 24, 86, 252, { r: 8, fill: C.p1 })
@@ -117,7 +177,7 @@ export const inpaint: Scene = {
     tools.forEach(([ic, label], i) => {
       const y = 32 + i * 36
       const on = i === 1
-      box(c, 296, y, 74, 30, { r: 6, fill: on ? '#f2f2f2' : 'transparent', line: null })
+      box(c, 296, y, 74, 30, { r: 6, fill: on ? 'accent' : 'transparent', line: null })
       icon(c, ic, 311, y + 15, 15, on ? '#0f0f0f' : C.muted)
       txt(c, label, 324, y + 15.5, { size: 10, color: on ? '#0f0f0f' : C.muted, weight: on ? 600 : 400 })
     })
@@ -125,7 +185,7 @@ export const inpaint: Scene = {
     box(c, 296, 182, 74, 28, { r: 5, fill: C.p2, line: null })
     txt(c, typed || 'Prompt', 303, 196.5, { size: 10, color: typed ? C.general : C.faint })
     const hot = within(t, 3.4, 3.65)
-    box(c, 296, 218, 74, 28, { r: 5, fill: hot ? '#cfcfcf' : '#f2f2f2', line: null })
+    box(c, 296, 218, 74, 28, { r: 5, fill: hot ? 'accent-hot' : 'accent', line: null })
     txt(c, gen > 0 && gen < 1 ? `${Math.round(gen * 21)}/21` : 'Generate', 333, 232.5, { size: 10, weight: 600, align: 'center', color: '#0f0f0f' })
     if (gen > 0 && gen < 1) {
       c.fillStyle = C.p4
@@ -179,7 +239,7 @@ export const bgremove: Scene = {
     const label = 'Remove background'
     const bw = measure(c, label, 11, 500) + 40
     const hot = within(t, 0.9, 1.15)
-    box(c, 200 - bw / 2, 262, bw, 30, { r: 6, fill: hot ? C.p4 : C.p3, line: null })
+    box(c, 200 - bw / 2, 262, bw, 30, { r: 6, fill: hot ? 'raised-hot' : 'raised', line: null })
     icon(c, 'content_cut', 200 - bw / 2 + 16, 277, 15, C.text)
     txt(c, label, 200 - bw / 2 + 30, 277.5, { size: 11, weight: 500 })
     const [cx, cy] = track(t, [
