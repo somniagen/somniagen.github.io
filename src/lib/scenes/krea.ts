@@ -20,8 +20,8 @@ export const helper: Scene = {
     let x = 24
     x += chip(c, 'Extend', x, 84, { icon: 'unfold_more', color: C.muted, h: 22 }) + 4
     chip(c, 'Perfect', x, 84, { icon: 'auto_fix_high', fill: C.p4, h: 22 })
-    icon(c, 'crop_portrait', 290, 95, 14, C.muted)
-    txt(c, '2:3', 299, 95.5, { size: 10, color: C.muted, mono: true })
+    icon(c, 'crop_portrait', 276, 95, 14, C.muted)
+    txt(c, '2:3', 286, 95.5, { size: 10, color: C.muted, mono: true })
     const press = click(t, 2.0)
     box(c, 318, 84, 58, 22, { r: 5, fill: 'accent', line: null })
     txt(c, 'Rewrite', 347, 95.5, { size: 10, weight: 600, align: 'center', color: '#0f0f0f' })
@@ -115,7 +115,7 @@ export const refiner: Scene = {
     const chips = out(seg(t, 0.4, 0.8))
     c.save()
     c.globalAlpha *= chips
-    x += chip(c, 'Onineko 0.7', x, 262, { color: C.lora, h: 20 }) + 4
+    x += chip(c, 'Painterly 0.7', x, 262, { color: C.lora, h: 20 }) + 4
     chip(c, '0.45', x, 262, { icon: 'opacity', color: C.muted, h: 20 })
     c.restore()
   },

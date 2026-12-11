@@ -2,9 +2,9 @@ import { C, bar, box, swap, chip, click, cursor, ease, fade, icon, img, lerp, ou
 import type { Scene } from './index'
 
 const cards: { pic: string; name: string; kind: string }[] = [
-  { pic: 'c1', name: 'FymriE', kind: 'LoRA' },
-  { pic: 'c2', name: 'kanzarin', kind: 'LoRA' },
-  { pic: 'c3', name: 'Onineko', kind: 'LoRA' },
+  { pic: 'c1', name: 'Pastel Wash', kind: 'LoRA' },
+  { pic: 'c2', name: 'Dark Ink', kind: 'LoRA' },
+  { pic: 'c3', name: 'Painterly', kind: 'LoRA' },
 ]
 
 export const browse: Scene = {
@@ -103,14 +103,14 @@ export const recreate: Scene = {
       ['Steps', '30'],
       ['CFG', '4'],
       ['Scheduler', 'SGM Uniform'],
-      ['LoRA', 'kanzarin 1.0'],
+      ['LoRA', 'Dark Ink 1.0'],
     ]
     box(c, 168, 22, 208, 162, { r: 7, fill: C.p1 })
     const p = seg(t, 1.3, 1.6)
     c.save()
     c.globalAlpha *= p
-    txt(c, '@k4nz4r1n, knight, full armor, plate armor,', 180, 38, { size: 10, color: C.general })
-    txt(c, 'dented armor, helmet, red cape, torn cape\u2026', 180, 52, { size: 10, color: C.general })
+    txt(c, 'knight, full armor, plate armor, dented armor,', 180, 38, { size: 10, color: C.general })
+    txt(c, 'helmet, red cape, torn cape, planted sword\u2026', 180, 52, { size: 10, color: C.general })
     c.restore()
     rows.forEach(([k, v], i) => {
       const a = out(seg(t, 1.5 + i * 0.14, 1.8 + i * 0.14))
@@ -134,7 +134,7 @@ export const recreate: Scene = {
           box(c, 168, 194, 208, 60, { r: 7, fill: 'rgba(217,164,65,0.12)', line: 'rgba(217,164,65,0.4)' })
           icon(c, 'warning', 185, 211, 16, C.warn)
           txt(c, '2 missing', 199, 211.5, { size: 11, weight: 600, color: C.warn })
-          txt(c, 'kanzarin, Anima 2.9B', 180, 236, { size: 10, color: C.muted })
+          txt(c, 'Dark Ink, Anima 2.9B', 180, 236, { size: 10, color: C.muted })
           // the button gives way to the progress bar once pressed
           const go = seg(t, 3.85, 4.1)
           if (go < 1) {
@@ -155,7 +155,7 @@ export const recreate: Scene = {
           box(c, 168, 194, 208, 60, { r: 7, fill: 'rgba(70,180,126,0.12)', line: 'rgba(70,180,126,0.4)' })
           icon(c, 'check_circle', 185, 211, 16, C.success)
           txt(c, 'Ready to generate', 199, 211.5, { size: 11, weight: 600, color: C.success })
-          txt(c, 'kanzarin and Anima 2.9B installed', 180, 236, { size: 10, color: C.muted })
+          txt(c, 'Dark Ink and Anima 2.9B installed', 180, 236, { size: 10, color: C.muted })
         },
       )
       c.restore()
@@ -224,8 +224,8 @@ export const lora: Scene = {
     const drag = within(t, 1.5, 3.6) || within(t, 4.5, 5.75)
     const v = within(t, 1.5, 5.75) ? Math.max(-2, Math.min(2, ((cx - 90) / 210) * 4 - 2)) : 0.8
     const rows: { pic: string; name: string; v: number; drag: boolean }[] = [
-      { pic: 'c3', name: 'Onineko', v, drag },
-      { pic: 'c1', name: 'FymriE', v: 0.6, drag: false },
+      { pic: 'c3', name: 'Painterly', v, drag },
+      { pic: 'c1', name: 'Pastel Wash', v: 0.6, drag: false },
     ]
     rows.forEach((r, i) => {
       const y = 22 + i * 104
@@ -237,7 +237,7 @@ export const lora: Scene = {
     })
     txt(c, 'Saved weights', 24, 248, { size: 10, color: C.faint })
     let x = 24
-    for (const w of ['Onineko 0.8', 'FymriE 0.6']) x += chip(c, w, x, 260, { color: C.lora, icon: 'bookmark', h: 24 }) + 6
+    for (const w of ['Painterly 0.8', 'Pastel Wash 0.6']) x += chip(c, w, x, 260, { color: C.lora, icon: 'bookmark', h: 24 }) + 6
     c.save()
     c.globalAlpha *= seg(t, 0.4, 0.7)
     cursor(c, cx, cy, Math.max(click(t, 1.45), click(t, 4.45)), drag)

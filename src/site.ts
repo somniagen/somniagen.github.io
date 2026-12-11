@@ -37,9 +37,9 @@ export const groups: Group[] = [
     title: 'A prompt box that keeps up',
     text: 'Tags are colored, completed as you type and explained when you hover them. Krea 2 gets a writer of its own.',
     features: [
-      { scene: 'helper', title: 'Prompt helper', text: 'Write tags or a rough idea and hit Perfect to get the long caption Krea 2 wants, composed for your aspect ratio. Runs on Claude Code or any ACP agent, with no tools or file access.' },
       { scene: 'autocomplete', title: 'Autocomplete', text: 'Suggestions sorted by how often a tag is used, aliases included. Start with @ to search artists.' },
       { scene: 'wiki', title: 'Wiki on hover', text: 'See what a tag means and what usually goes with it. Click a suggestion to add it.' },
+      { scene: 'helper', title: 'Prompt helper', text: 'Write tags or a rough idea and hit Perfect to get the long caption Krea 2 wants, composed for your aspect ratio. Runs on Claude Code or any ACP agent, with no tools or file access.' },
       { scene: 'boilerplate', title: 'Locked boilerplate', text: 'Select the tags you always use and lock them. They stay greyed out and out of your way.' },
       { scene: 'weights', title: 'Weights from the keyboard', text: 'Ctrl+Up and Ctrl+Down change the weight of the tag under the cursor. No typing brackets.' },
     ],

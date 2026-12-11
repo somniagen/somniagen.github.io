@@ -223,7 +223,7 @@ export const grid: Scene = {
   draw(c, t) {
     c.globalAlpha = fade(t, this.period)
     const cols = ['f', 'm', 'o']
-    const names: Record<string, string> = { f: 'FymriE', m: 'meion', o: 'Onineko' }
+    const names: Record<string, string> = { f: 'Pastel Wash', m: 'Clean Cel', o: 'Painterly' }
     const rows = [4, 8]
     const x0 = 74
     const y0 = 40

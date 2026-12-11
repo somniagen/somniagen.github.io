@@ -53,7 +53,7 @@ function scribble(m: HTMLImageElement) {
   stroke = pts
 }
 function maskArt() {
-  const m = pic('a_hairmask')
+  const m = pic('inp_hairmask')
   if (tint || !m.complete || !m.naturalWidth) return
   const make = () => {
     const cv = document.createElement('canvas')
@@ -86,9 +86,9 @@ export const inpaint: Scene = {
     maskArt()
     const im: Rect = [24, 24, 252, 252]
     const crop: Rect = [0, 0, 1, CROP_H]
-    img(c, 'a', ...im, { r: 6, crop })
+    img(c, 'inp_base', ...im, { r: 6, crop })
     // the inpaint crop somnia rendered, in the square's space
-    const g = geo().area
+    const g = geo().inparea
     const area: Rect = [im[0] + im[2] * g[0], im[1] + (im[3] * g[1]) / crop[3], im[2] * g[2], (im[3] * g[3]) / crop[3]]
     const gen = seg(t, 3.6, 5.6)
     const doneK = seg(t, 5.6, 6.0)
@@ -97,10 +97,10 @@ export const inpaint: Scene = {
       rr(c, ...im, 6)
       c.clip()
       c.globalAlpha *= out(seg(t, 3.6, 3.9))
-      preview(c, 'p_pink', gen, ...area)
+      preview(c, 'p_inp', gen, ...area)
       c.restore()
     }
-    if (doneK > 0) img(c, 'a_pink', ...im, { r: 6, crop, alpha: doneK })
+    if (doneK > 0) img(c, 'inp_pink', ...im, { r: 6, crop, alpha: doneK })
     // the smart brush: a quick scribble on the hair, the selection snaps to its edges live
     const pts = stroke.map(([x, y]): [number, number] => [im[0] + im[2] * x, im[1] + im[3] * y])
     const k = ease(seg(t, 0.5, 2.4))
