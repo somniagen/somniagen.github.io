@@ -224,7 +224,7 @@ export const bgremove: Scene = {
     c.globalAlpha = fade(t, this.period)
     const r: Rect = [110, 14, 180, 238]
     const k = ease(seg(t, 1.4, 3.2)) * (1 - ease(seg(t, 5.6, 6.6)))
-    img(c, 'a', ...r, { r: 6 })
+    img(c, 'cut', ...r, { r: 6 })
     const y = r[1] + r[3] * k
     if (k > 0) {
       c.save()
@@ -284,7 +284,7 @@ export const compare: Scene = {
     c.beginPath()
     c.rect(x, r[1], r[0] + r[2] - x, r[3])
     c.clip()
-    img(c, 'a_sunset', ...r, { crop })
+    img(c, 'a_white', ...r, { crop })
     c.restore()
     c.fillStyle = '#fff'
     c.fillRect(x - 1, r[1], 2, r[3])
@@ -301,10 +301,8 @@ export const compare: Scene = {
     chip(c, 'B', r[0] + r[2] - 30, r[1] + 8, { fill: 'rgba(0,0,0,0.6)' })
     let cx = 24
     for (const [s, col] of [
-      ['rain', C.danger],
-      ['evening', C.danger],
-      ['summer', C.success],
-      ['blue sky', C.success],
+      ['blue hoodie', C.danger],
+      ['cream white hoodie', C.success],
     ] as [string, string][]) {
       const label = (col === C.danger ? '\u2212 ' : '+ ') + s
       cx += chip(c, label, cx, 260, { color: col, h: 24 }) + 6
