@@ -39,8 +39,8 @@ export const hires: Scene = {
     swap(
       c,
       seg(t, 2.3, 2.6),
-      () => txt(c, `Step ${Math.round(k * 28)}/28`, im[0], 248, { size: 10, color: C.muted, mono: true }),
-      () => txt(c, '1024 \u00d7 1536', im[0], 248, { size: 10, color: C.muted, mono: true }),
+      () => txt(c, `Step ${Math.round(k * 8)}/8`, im[0], 248, { size: 10, color: C.muted, mono: true }),
+      () => txt(c, '832 \u00d7 1248', im[0], 248, { size: 10, color: C.muted, mono: true }),
     )
     // magnifier over the eyes, crop matches the exported detail
     const e = geo().eyes
@@ -91,9 +91,9 @@ export const hires: Scene = {
         c,
         seg(t, 5.55, 5.85),
         () => txt(c, 'Second pass', panel[0], 228, { size: 11, color: C.text, weight: 500 }),
-        () => txt(c, '1536 \u00d7 2304', panel[0], 228, { size: 11, color: C.muted, weight: 500, mono: true }),
+        () => txt(c, '1248 \u00d7 1872', panel[0], 228, { size: 11, color: C.muted, weight: 500, mono: true }),
       )
-      txt(c, `${Math.round(w * 6)}/6`, panel[0] + panel[2], 228, { size: 10, color: C.muted, align: 'right', mono: true })
+      txt(c, `${Math.round(w * 8)}/8`, panel[0] + panel[2], 228, { size: 10, color: C.muted, align: 'right', mono: true })
       bar(c, panel[0], 240, panel[2], w, C.text, 3)
       c.restore()
     }
@@ -143,7 +143,7 @@ export const detailer: Scene = {
       c.strokeStyle = C.success
       c.lineWidth = 1.5
       c.strokeRect(...bb)
-      chip(c, 'face 0.84', bb[0] - 6, bb[1] - 22, { size: 9, h: 17, fill: C.success, color: '#0f0f0f' })
+      chip(c, `face ${(geo() as unknown as { bscore?: number }).bscore?.toFixed(2) ?? '0.84'}`, bb[0] - 6, bb[1] - 22, { size: 9, h: 17, fill: C.success, color: '#0f0f0f' })
       c.restore()
     }
     const z = out(seg(t, 1.9, 2.5))
@@ -183,7 +183,7 @@ export const detailer: Scene = {
       swap(
         c,
         seg(t, 4.55, 4.85),
-        () => txt(c, `Detailing ${Math.round(k * 20)}/20`, panel[0], ly, { size: 11, color: C.text, weight: 500 }),
+        () => txt(c, `Detailing ${Math.round(k * 8)}/8`, panel[0], ly, { size: 11, color: C.text, weight: 500 }),
         () => txt(c, 'Done', panel[0], ly, { size: 11, color: C.muted, weight: 500 }),
       )
       const barA = 1 - seg(t, 4.6, 4.9)
@@ -222,15 +222,16 @@ export const grid: Scene = {
   still: 6.4,
   draw(c, t) {
     c.globalAlpha = fade(t, this.period)
-    const cols = [3, 6, 9]
-    const rows = [12, 28]
+    const cols = ['f', 'm', 'o']
+    const names: Record<string, string> = { f: 'FymriE', m: 'meion', o: 'Onineko' }
+    const rows = [4, 8]
     const x0 = 74
     const y0 = 40
     const cw = 92
     const ch = 112
-    txt(c, 'CFG', x0 - 10, 20, { size: 10, color: C.faint, align: 'right' })
+    txt(c, 'LoRA', x0 - 10, 20, { size: 10, color: C.faint, align: 'right' })
     txt(c, 'Steps', 24, 40 + ch + 4, { size: 10, color: C.faint })
-    cols.forEach((v, i) => txt(c, String(v), x0 + i * (cw + 8) + cw / 2, 20, { size: 11, color: C.muted, align: 'center', mono: true }))
+    cols.forEach((v, i) => txt(c, names[v], x0 + i * (cw + 8) + cw / 2, 20, { size: 11, color: C.lora, align: 'center' }))
     rows.forEach((v, j) => txt(c, String(v), 44, y0 + j * (ch + 8) + ch / 2, { size: 11, color: C.muted, align: 'center', mono: true }))
     for (let j = 0; j < 2; j++)
       for (let i = 0; i < 3; i++) {
@@ -240,7 +241,7 @@ export const grid: Scene = {
         const x = x0 + i * (cw + 8)
         const y = y0 + j * (ch + 8)
         box(c, x, y, cw, ch, { r: 5, fill: C.p2, line: null })
-        const name = cols[i] === 6 && rows[j] === 28 ? 'a' : `grid_${cols[i]}_${rows[j]}`
+        const name = `grid_${cols[i]}_${rows[j]}`
         const shown = out(seg(t, a + 0.75, a + 1.05))
         if (k > 0 && shown < 1) {
           c.save()
@@ -300,8 +301,8 @@ export const speed: Scene = {
       txt(c, skip ? `${full} full, ${skip} cached` : `${full} full`, 24, r.y + 64, { size: 10, color: C.muted, mono: true })
       txt(c, `${(k * r.dur * 1.6).toFixed(1)}s`, 268, r.y + 64, { size: 10, color: k >= 1 ? C.text : C.muted, align: 'right', mono: true })
       const im: Rect = [300, r.y - 10, 76, 110]
-      preview(c, 'p_a', k, ...im, { r: 5 })
-      if (k >= 1) img(c, 'a', ...im, { r: 5, alpha: seg(t, 0.4 + r.dur, 0.7 + r.dur) })
+      preview(c, 'p_ill', k, ...im, { r: 5 })
+      if (k >= 1) img(c, 'ill', ...im, { r: 5, alpha: seg(t, 0.4 + r.dur, 0.7 + r.dur) })
     }
   },
 }
@@ -321,10 +322,10 @@ export const forge: Scene = {
       const r: Rect = [x, 40, 140, 204]
       txt(c, label, x, 24, { size: 11, color: C.muted, weight: 500 })
       box(c, ...r, { r: 6, fill: C.p2, line: null })
-      if (i === 0) img(c, 'a', ...r, { r: 6, alpha: out(seg(t, 0.2, 0.7)) })
+      if (i === 0) img(c, 'ill', ...r, { r: 6, alpha: out(seg(t, 0.2, 0.7)) })
       else {
-        preview(c, 'p_a', k, ...r, { r: 6 })
-        if (k >= 1) img(c, 'a', ...r, { r: 6, alpha: seg(t, 3.6, 3.9) })
+        preview(c, 'p_ill', k, ...r, { r: 6 })
+        if (k >= 1) img(c, 'ill', ...r, { r: 6, alpha: seg(t, 3.6, 3.9) })
       }
       frameLine(c, r)
     })

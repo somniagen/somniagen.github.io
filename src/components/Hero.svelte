@@ -66,7 +66,7 @@
   </div>
   <div class="copy">
     <h1><Logo size={44} /> Somnia</h1>
-    <p>A local image generation studio for Illustrious and Anima. Great results with the default settings, a smart inpainter, and a UI that works just as well on your phone.</p>
+    <p>A local image generation studio for Illustrious, Anima and Krea 2. Great results with the default settings, a smart inpainter, and a UI that works just as well on your phone.</p>
     <div class="cta">
       <Button variant="primary" icon="download" href="#start">Get started</Button>
       <Button href={REPO} target="_blank" rel="noopener">

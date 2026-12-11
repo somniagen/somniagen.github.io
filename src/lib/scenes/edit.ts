@@ -86,7 +86,7 @@ export const inpaint: Scene = {
     maskArt()
     const im: Rect = [24, 24, 252, 252]
     const crop: Rect = [0, 0, 1, CROP_H]
-    img(c, 'a_base', ...im, { r: 6, crop })
+    img(c, 'a', ...im, { r: 6, crop })
     // the inpaint crop somnia rendered, in the square's space
     const g = geo().area
     const area: Rect = [im[0] + im[2] * g[0], im[1] + (im[3] * g[1]) / crop[3], im[2] * g[2], (im[3] * g[3]) / crop[3]]
@@ -302,7 +302,7 @@ export const compare: Scene = {
     let cx = 24
     for (const [s, col] of [
       ['rain', C.danger],
-      ['overcast', C.danger],
+      ['evening', C.danger],
       ['summer', C.success],
       ['blue sky', C.success],
     ] as [string, string][]) {
@@ -317,7 +317,7 @@ export const stacks: Scene = {
   still: 4.8,
   draw(c, t) {
     c.globalAlpha = fade(t, this.period)
-    const tiles = ['a', 'c1', 'b_det', 'c2', 'grid_9_28', 'c3', 'a_sunset', 'var_3']
+    const tiles = ['a', 'c1', 'b_det', 'c2', 'grid_o_8', 'c3', 'a_sunset', 'var_3']
     const tw = 80
     const th = 104
     const pos = (i: number): [number, number] => [24 + (i % 4) * (tw + 9.3), 26 + Math.floor(i / 4) * (th + 12)]

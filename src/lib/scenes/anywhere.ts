@@ -21,7 +21,7 @@ function app(c: Ctx, s: Rect, k: number, compact: boolean, done = k >= 1 ? 1 : 0
     swap(
       c,
       done,
-      () => txt(c, `${Math.round(k * 28)}/28`, lx, ly, { size: 7.5, color: C.muted, align: 'center', mono: true }),
+      () => txt(c, `${Math.round(k * 8)}/8`, lx, ly, { size: 7.5, color: C.muted, align: 'center', mono: true }),
       () => txt(c, 'Done', lx, ly, { size: 7.5, color: C.success, align: 'center', mono: true }),
     )
     box(c, s[0] + pad, s[1] + s[3] - s[2] * 0.1 - 16, s[2] - 2 * pad, 14, { r: 4, fill: 'accent', line: null })

@@ -4,6 +4,7 @@ import { autocomplete, boilerplate, weights, wiki } from './prompt'
 import { browse, lora, recreate } from './models'
 import { bgremove, compare, inpaint, stacks } from './edit'
 import { notify, plugins, spectate } from './anywhere'
+import { helper, refiner } from './krea'
 
 export interface Scene {
   period: number
@@ -12,7 +13,7 @@ export interface Scene {
   draw(c: Ctx, t: number): void
 }
 
-export const scenes = { forge, hires, detailer, speed, grid, autocomplete, wiki, boilerplate, weights, browse, recreate, lora, inpaint, bgremove, compare, stacks, spectate, notify, plugins }
+export const scenes = { forge, hires, detailer, refiner, speed, grid, helper, autocomplete, wiki, boilerplate, weights, browse, recreate, lora, inpaint, bgremove, compare, stacks, spectate, notify, plugins }
 export type SceneName = keyof typeof scenes
 
 export function render(c: Ctx, name: SceneName, t: number, w: number, h: number, dpr: number) {
