@@ -89,7 +89,7 @@
 
 <section id="start" class="start" aria-labelledby="start-title">
   <h2 id="start-title">Quick start</h2>
-  <p class="lead">Three commands. The installer brings everything else.</p>
+  <p class="lead">From clone to first image in a few minutes. The installer sets up the rest.</p>
 
   <Segmented items={tabs} bind:value={os} label="Operating system" class="os" />
 
