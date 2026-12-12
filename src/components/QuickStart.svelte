@@ -9,12 +9,8 @@
     { value: 'mac' as Os, label: 'macOS', icon: 'laptop_mac' },
   ]
 
-  const clone = ['git clone https://github.com/somniagen/somnia/', 'cd somnia']
-  const commands: Record<Os, string[]> = {
-    windows: [...clone, './install.bat', './run.bat'],
-    linux: [...clone, './install.sh', './run.sh'],
-    mac: [...clone, './install.sh', './run.sh'],
-  }
+  const REPO_URL = 'https://github.com/somniagen/somnia'
+  const ext: Record<Os, string> = { windows: 'bat', linux: 'sh', mac: 'sh' }
   const shells: Record<Os, string> = { windows: 'PowerShell', linux: 'Terminal', mac: 'Terminal' }
 
   function detect(): Os {
@@ -25,8 +21,42 @@
     return 'linux'
   }
 
-  let os = $state<Os>(detect())
-  let copied = $state(false)
+  // the prerendered page shows windows, the visitor's own system takes over once it hydrates
+  let os = $state<Os>('windows')
+  $effect(() => {
+    os = detect()
+  })
+
+  const steps = $derived([
+    { id: 'get', icon: 'download', title: 'Download', note: 'Anywhere with room for your models.', lines: [`git clone ${REPO_URL}`, 'cd somnia'] },
+    {
+      id: 'install',
+      icon: 'install_desktop',
+      title: 'Install',
+      note: 'Fetches Python, PyTorch and the UI. The first run takes a few minutes.',
+      lines: [`./install.${ext[os]}`],
+    },
+    { id: 'run', icon: 'play_arrow', title: 'Run', note: 'Opens Somnia in your browser.', lines: [`./run.${ext[os]}`] },
+  ])
+
+  const needs = $derived(
+    os === 'mac'
+      ? [
+          { icon: 'memory', text: 'Apple Silicon with 16 GB of memory or more', tag: 'Experimental' },
+          { icon: 'laptop_mac', text: 'macOS on M1 or newer' },
+        ]
+      : [
+          { icon: 'memory', text: 'NVIDIA GPU with about 12 GB of VRAM' },
+          os === 'windows' ? { icon: 'desktop_windows', text: 'Windows 10 or 11' } : { icon: 'terminal', text: 'Any recent Linux' },
+        ],
+  )
+  const tools = [
+    { icon: 'commit', text: 'git' },
+    { icon: 'code', text: 'Node.js 20.19 or newer, to build the UI once' },
+    { icon: 'check_circle', text: 'Python is installed for you', soft: true },
+  ]
+
+  let copied = $state<string | null>(null)
   let timer: ReturnType<typeof setTimeout> | undefined
 
   // execCommand covers insecure origins and browsers that deny the async clipboard
@@ -42,15 +72,15 @@
     if (!ok) throw new Error('copy failed')
   }
 
-  async function copy() {
-    const text = commands[os].join('\n')
+  async function copy(id: string, lines: string[]) {
+    const text = lines.join('\n')
     try {
       if (navigator.clipboard) await navigator.clipboard.writeText(text).catch(() => legacyCopy(text))
       else legacyCopy(text)
-      copied = true
+      copied = id
       clearTimeout(timer)
-      timer = setTimeout(() => (copied = false), 1600)
-      toast.success('Commands copied')
+      timer = setTimeout(() => (copied = null), 1600)
+      toast.success(id === 'all' ? 'All commands copied' : 'Copied')
     } catch {
       toast.error('Could not copy', { description: 'Select the commands and copy them by hand.' })
     }
@@ -59,29 +89,89 @@
 
 <section id="start" class="start" aria-labelledby="start-title">
   <h2 id="start-title">Quick start</h2>
-  <p class="lead">Needs git and an NVIDIA GPU with about 12 GB of VRAM, or an Apple Silicon Mac with 16 GB or more.</p>
+  <p class="lead">Three commands. The installer brings everything else.</p>
 
   <Segmented items={tabs} bind:value={os} label="Operating system" class="os" />
 
-  <Surface class="term" padding="0">
-    <div class="bar">
-      <span class="icon" aria-hidden="true">terminal</span>
-      <span>{shells[os]}</span>
-      <IconButton
-        icon={copied ? 'check' : 'content_copy'}
-        label={copied ? 'Copied' : 'Copy commands'}
-        size="sm"
-        class={copied ? 'ok' : ''}
-        onclick={copy}
-      />
-    </div>
-    <pre><code>{#each commands[os] as line (line)}<span class="line">{line}</span>{'\n'}{/each}</code></pre>
-  </Surface>
+  <div class="grid">
+    <Surface class="term" padding="0">
+      <div class="bar">
+        <span class="icon" aria-hidden="true">terminal</span>
+        <span>{shells[os]}</span>
+        <IconButton
+          icon={copied === 'all' ? 'check' : 'content_copy'}
+          label={copied === 'all' ? 'Copied' : 'Copy all commands'}
+          size="sm"
+          class={copied === 'all' ? 'ok' : ''}
+          onclick={() => copy('all', steps.flatMap((s) => s.lines))}
+        />
+      </div>
+      <ol class="steps">
+        {#each steps as s (s.id)}
+          <li class="step">
+            <span class="dot" aria-hidden="true"><span class="icon">{s.icon}</span></span>
+            <div class="body">
+              <div class="title">{s.title}</div>
+              <p class="note">{s.note}</p>
+              <div class="cmd">
+                <pre><code>{#each s.lines as line (line)}<span class="line">{line}</span>{'\n'}{/each}</code></pre>
+                <IconButton
+                  icon={copied === s.id ? 'check' : 'content_copy'}
+                  label={copied === s.id ? 'Copied' : `Copy the ${s.title.toLowerCase()} command`}
+                  size="sm"
+                  class={copied === s.id ? 'ok' : ''}
+                  onclick={() => copy(s.id, s.lines)}
+                />
+              </div>
+            </div>
+          </li>
+        {/each}
+      </ol>
+    </Surface>
 
-  <p class="after">
-    <span class="icon" aria-hidden="true">open_in_browser</span>
-    <span>Opens at <code>http://127.0.0.1:7865</code>. Put checkpoints in <code>./models</code> or point it at your ComfyUI models folder.</span>
-  </p>
+    <Surface class="needs">
+      <div class="title need-title">You need</div>
+      <ul>
+        {#each needs as n (n.text)}
+          <li>
+            <span class="icon" aria-hidden="true">{n.icon}</span>
+            <span>{n.text}</span>
+            {#if 'tag' in n && n.tag}<span class="tag">{n.tag}</span>{/if}
+          </li>
+        {/each}
+        {#each tools as n (n.text)}
+          <li class:soft={n.soft}>
+            <span class="icon" aria-hidden="true">{n.icon}</span>
+            <span>{n.text}</span>
+          </li>
+        {/each}
+      </ul>
+    </Surface>
+  </div>
+
+  <div class="after">
+    <div class="tip">
+      <span class="icon" aria-hidden="true">open_in_browser</span>
+      <div>
+        <div class="title">Opens at <code>127.0.0.1:7865</code></div>
+        <p>On first launch it offers the base models it needs. Nothing downloads without asking.</p>
+      </div>
+    </div>
+    <div class="tip">
+      <span class="icon" aria-hidden="true">folder_open</span>
+      <div>
+        <div class="title">Bring your models</div>
+        <p>Drop checkpoints into <code>./models</code>. An existing ComfyUI install is found automatically.</p>
+      </div>
+    </div>
+    <div class="tip">
+      <span class="icon" aria-hidden="true">smartphone</span>
+      <div>
+        <div class="title">Use it from your phone</div>
+        <p>Turn on network access in Settings, then open the same address from any device at home.</p>
+      </div>
+    </div>
+  </div>
 </section>
 
 <style>
@@ -103,8 +193,13 @@
   .start :global(.os) {
     margin-bottom: var(--sp-3);
   }
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: var(--sp-4);
+    align-items: start;
+  }
   .start :global(.term) {
-    max-width: 720px;
     overflow: hidden;
   }
   .bar {
@@ -123,13 +218,73 @@
   .bar :global(.ib) {
     margin-left: auto;
   }
-  .bar :global(.ok),
-  .bar :global(.ok:hover) {
+  .start :global(.ok),
+  .start :global(.ok:hover) {
     color: var(--success);
   }
-  pre {
+  .steps {
+    list-style: none;
     margin: 0;
     padding: var(--sp-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-4);
+  }
+  .step {
+    position: relative;
+    display: flex;
+    gap: var(--sp-3);
+  }
+  /* the thread from one step to the next */
+  .step:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: 15px;
+    top: 38px;
+    bottom: calc(var(--sp-4) * -1 + 6px);
+    width: 1px;
+    background: var(--hairline);
+  }
+  .dot {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--r-md);
+    background: var(--grad-3);
+    box-shadow: var(--sheen);
+    color: var(--text);
+  }
+  .dot .icon {
+    font-size: 18px;
+  }
+  .body {
+    flex: 1;
+    min-width: 0;
+  }
+  .title {
+    font-weight: 600;
+  }
+  .note {
+    margin: 2px 0 var(--sp-2);
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+  }
+  .cmd {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1);
+    padding-right: var(--sp-1);
+    border-radius: var(--r-md);
+    background: var(--surface-1);
+    border: 1px solid var(--hairline);
+  }
+  pre {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: var(--sp-2) var(--sp-3);
     overflow-x: auto;
     font-family: var(--font-mono);
     font-size: var(--fs-sm);
@@ -141,26 +296,82 @@
     color: var(--text-faint);
     user-select: none;
   }
-  .after {
+  .need-title {
+    margin-bottom: var(--sp-3);
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+    font-size: var(--fs-sm);
+  }
+  li {
     display: flex;
     align-items: flex-start;
     gap: var(--sp-2);
-    max-width: 720px;
-    margin: var(--sp-3) 0 0;
+  }
+  li .icon {
+    flex: none;
+    font-size: 18px;
+    color: var(--text-muted);
+  }
+  li.soft {
+    color: var(--text-muted);
+  }
+  li.soft .icon {
+    color: var(--success);
+  }
+  .tag {
+    flex: none;
+    margin-left: auto;
+    padding: 0 6px;
+    border-radius: var(--r-sm);
+    background: var(--warning-soft);
+    color: var(--warning);
+    font-size: var(--fs-xs);
+    line-height: 20px;
+  }
+  .after {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--sp-4);
+    margin-top: var(--sp-5);
+  }
+  .tip {
+    display: flex;
+    gap: var(--sp-3);
+  }
+  .tip > .icon {
+    flex: none;
+    font-size: 20px;
+    color: var(--text-muted);
+  }
+  .tip p {
+    margin: 2px 0 0;
     color: var(--text-muted);
     font-size: var(--fs-sm);
   }
-  .after .icon {
-    flex: none;
-    font-size: 18px;
-  }
-  .after code {
+  code {
     padding: 1px 5px;
     border-radius: var(--r-sm);
     background: var(--surface-3);
     font-family: var(--font-mono);
     font-size: 0.95em;
     color: var(--text);
+  }
+  pre code {
+    padding: 0;
+    background: none;
+    font-size: inherit;
+  }
+  @media (max-width: 900px) {
+    .grid,
+    .after {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
   @media (max-width: 720px) {
     .start {
@@ -171,6 +382,9 @@
     }
     .start :global(.os button) {
       flex: 1;
+    }
+    .steps {
+      padding: var(--sp-3);
     }
   }
 </style>

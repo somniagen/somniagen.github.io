@@ -3,7 +3,8 @@
   import { onPic } from '$lib/scenes/kit'
 
   // the carousel owns the clock, so the scene and the slide indicator never drift apart
-  let { name, t }: { name: SceneName; t: number } = $props()
+  // only the front card and the one after it fetch their whole timeline, peeking cards just draw their still frame
+  let { name, t, warmUp = false }: { name: SceneName; t: number; warmUp?: boolean } = $props()
 
   let canvas: HTMLCanvasElement
   let ctx: CanvasRenderingContext2D | null = null
@@ -52,7 +53,7 @@
   })
 
   $effect(() => {
-    if (near) warm(name)
+    if (near && warmUp) warm(name)
   })
 
   $effect(() => {

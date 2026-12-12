@@ -140,7 +140,7 @@
         class:front={s === 0}
         class:gone={s > 2}
       >
-        <SceneCanvas name={f.scene} t={s === 0 && !still ? progress * scenes[f.scene].period : scenes[f.scene].still} />
+        <SceneCanvas name={f.scene} warmUp={s <= 1} t={s === 0 && !still ? progress * scenes[f.scene].period : scenes[f.scene].still} />
         {#if s !== 0}
           <button class="peek" tabindex="-1" aria-label="Show {f.title}" onclick={() => go(i)}></button>
         {/if}
