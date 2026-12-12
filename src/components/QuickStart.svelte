@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { IconButton, Segmented, Surface, toast } from '$lib/ui'
+  import { Button, IconButton, Segmented, Surface, toast } from '$lib/ui'
 
   type Os = 'windows' | 'linux' | 'mac'
 
@@ -51,8 +51,8 @@
         ],
   )
   const tools = [
-    { icon: 'commit', text: 'git' },
-    { icon: 'code', text: 'Node.js 20.19 or newer, to build the UI once' },
+    { icon: 'commit', text: 'git', link: 'Git', href: 'https://git-scm.com/downloads' },
+    { icon: 'code', text: '20.19 or newer, to build the UI once', link: 'Node.js', href: 'https://nodejs.org/en/download' },
     { icon: 'check_circle', text: 'Python is installed for you', soft: true },
   ]
 
@@ -98,13 +98,15 @@
       <div class="bar">
         <span class="icon" aria-hidden="true">terminal</span>
         <span>{shells[os]}</span>
-        <IconButton
-          icon={copied === 'all' ? 'check' : 'content_copy'}
-          label={copied === 'all' ? 'Copied' : 'Copy all commands'}
+        <Button
+          variant="ghost"
           size="sm"
-          class={copied === 'all' ? 'ok' : ''}
+          icon={copied === 'all' ? 'check' : 'content_copy'}
+          class={['all', { ok: copied === 'all' }]}
           onclick={() => copy('all', steps.flatMap((s) => s.lines))}
-        />
+        >
+          {copied === 'all' ? 'Copied' : 'Copy all'}
+        </Button>
       </div>
       <ol class="steps">
         {#each steps as s (s.id)}
@@ -142,7 +144,9 @@
         {#each tools as n (n.text)}
           <li class:soft={n.soft}>
             <span class="icon" aria-hidden="true">{n.icon}</span>
-            <span>{n.text}</span>
+            <span>
+              {#if n.href}<a href={n.href} target="_blank" rel="noopener">{n.link}</a>{n.text === 'git' ? '' : ` ${n.text}`}{:else}{n.text}{/if}
+            </span>
           </li>
         {/each}
       </ul>
@@ -153,7 +157,7 @@
     <div class="tip">
       <span class="icon" aria-hidden="true">open_in_browser</span>
       <div>
-        <div class="title">Opens at <code>127.0.0.1:7865</code></div>
+        <div class="title">Opens at <a class="url" href="http://127.0.0.1:7865" target="_blank" rel="noopener"><code>127.0.0.1:7865</code></a></div>
         <p>On first launch it offers the base models it needs. Nothing downloads without asking.</p>
       </div>
     </div>
@@ -215,8 +219,29 @@
   .bar .icon {
     font-size: 18px;
   }
-  .bar :global(.ib) {
+  .bar :global(.all) {
     margin-left: auto;
+  }
+  li a {
+    color: var(--text);
+    text-decoration: underline;
+    text-decoration-color: var(--text-faint);
+    text-underline-offset: 3px;
+    transition: text-decoration-color var(--dur-fast) var(--ease);
+  }
+  li a:hover {
+    text-decoration-color: var(--text);
+  }
+  .url {
+    text-decoration: none;
+  }
+  .url code {
+    transition: background var(--dur-fast) var(--ease);
+  }
+  .url:hover code {
+    background: var(--surface-4);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   .start :global(.ok),
   .start :global(.ok:hover) {
