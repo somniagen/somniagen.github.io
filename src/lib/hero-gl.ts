@@ -52,26 +52,76 @@ vec3 hueRotate(vec3 c, float a) {
   return c * co + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - co);
 }
 
-// violet -> cyan -> pink cosine palette
+// the banner's own violet, cobalt, teal and magenta
 vec3 nebula(float t) {
-  return 0.5 + 0.5 * cos(6.28318 * (t + vec3(0.62, 0.42, 0.18)));
+  t = fract(t) * 4.0;
+  vec3 a = vec3(0.48, 0.30, 1.00);
+  vec3 b = vec3(0.24, 0.40, 1.00);
+  vec3 c = vec3(0.30, 0.92, 0.82);
+  vec3 d = vec3(1.00, 0.42, 0.85);
+  vec3 o = mix(a, b, smoothstep(0.0, 1.0, t));
+  o = mix(o, c, smoothstep(1.0, 2.0, t));
+  o = mix(o, d, smoothstep(2.0, 3.0, t));
+  return mix(o, a, smoothstep(3.0, 4.0, t));
+}
+
+// soft steps turn smooth smoke into layered painted bands like the clouds in the art
+float painted(float n, float steps) {
+  float x = n * steps;
+  return (floor(x) + smoothstep(0.3, 0.7, fract(x))) / steps;
+}
+
+vec2 cellOf(vec2 p, float cellPx, vec2 vel, float seed, out vec2 f) {
+  float unitPx = uRes.y / uCover.w;
+  vec2 sp = (p + uTime * vel) * unitPx / (cellPx * uDpr) + seed * 17.0;
+  f = fract(sp) - 0.5;
+  return floor(sp);
+}
+
+float twinkle(float h) {
+  float tw = 0.5 + 0.5 * sin(uTime * (0.8 + h * 2.4) + h * 40.0);
+  return tw * tw;
 }
 
 float starLayer(vec2 p, float cellPx, float density, float speed, float seed) {
-  float unitPx = uRes.y / uCover.w;
-  float scale = unitPx / (cellPx * uDpr);
-  vec2 sp = (p + vec2(uTime * speed, uTime * speed * 0.18)) * scale + seed * 17.0;
-  vec2 cell = floor(sp);
-  vec2 f = fract(sp) - 0.5;
+  vec2 f;
+  vec2 cell = cellOf(p, cellPx, vec2(speed, speed * 0.18), seed, f);
   float h = hash(cell + seed);
   if (h < 1.0 - density) return 0.0;
   vec2 o = (vec2(hash(cell + 1.3 + seed), hash(cell + 7.1 + seed)) - 0.5) * 0.6;
   float d = length(f - o) * cellPx;
-  float tw = 0.5 + 0.5 * sin(uTime * (0.8 + h * 2.4) + h * 40.0);
-  tw = tw * tw;
   float core = exp(-d * d / 0.8);
   float halo = exp(-d * d / 9.0) * 0.22;
-  return (core + halo) * tw * (0.6 + 0.8 * fract(h * 13.7));
+  return (core + halo) * twinkle(h) * (0.6 + 0.8 * fract(h * 13.7));
+}
+
+// rare four pointed sparkles, the same shape as the ones painted in her hair
+float sparkleLayer(vec2 p, float cellPx, float density, float seed) {
+  vec2 f;
+  vec2 cell = cellOf(p, cellPx, vec2(0.006, 0.001), seed, f);
+  float h = hash(cell + seed);
+  if (h < 1.0 - density) return 0.0;
+  vec2 o = (vec2(hash(cell + 2.9 + seed), hash(cell + 5.3 + seed)) - 0.5) * 0.5;
+  vec2 d = abs(f - o) * cellPx;
+  float tw = pow(0.5 + 0.5 * sin(uTime * (0.35 + h * 0.6) + h * 61.0), 6.0);
+  float len = (4.0 + 9.0 * fract(h * 7.3)) * tw;
+  float rays = exp(-d.y / 0.55) * exp(-d.x / max(len, 0.01)) + exp(-d.x / 0.55) * exp(-d.y / max(len, 0.01));
+  float core = exp(-dot(d, d) / 1.6);
+  return (rays * 0.9 + core) * tw;
+}
+
+// soft lavender motes rising through the dark corner
+float moteLayer(vec2 p, float cellPx, float density, float seed) {
+  vec2 f;
+  vec2 cell = cellOf(p, cellPx, vec2(0.004, -0.011), seed, f);
+  float h = hash(cell + seed);
+  if (h < 1.0 - density) return 0.0;
+  vec2 o = (vec2(hash(cell + 3.7 + seed), hash(cell + 8.2 + seed)) - 0.5) * 0.6;
+  o += vec2(sin(uTime * 0.4 + h * 20.0), cos(uTime * 0.3 + h * 11.0)) * 0.08;
+  float d = length(f - o) * cellPx;
+  float r = 1.6 + 2.4 * fract(h * 5.1);
+  float glow = exp(-d * d / (r * r)) + exp(-d * d / (r * r * 9.0)) * 0.25;
+  return glow * (0.35 + 0.65 * twinkle(h));
 }
 
 // 0 for white or grey hair strands, 1 for dark or colorful space
@@ -84,42 +134,60 @@ float galaxy(vec3 c) {
 void main() {
   vec2 uv = uCover.xy + vUv * uCover.zw;
   vec4 base = texture2D(uImg, uv);
-  float m = texture2D(uMask, uv).r;
-  if (m < 0.004) {
+  vec2 mk = texture2D(uMask, uv).rg;
+  float m = mk.r;
+  if (m < 0.004 && mk.g < 0.004) {
     gl_FragColor = base;
     return;
   }
   vec2 p = uv * vec2(uAspect, 1.0);
   float t = uTime;
-  vec2 drift = vec2(t * 0.02, t * 0.005);
+  vec3 col = base.rgb;
 
-  // only the galaxy parts move, white strands inside the mask stay put
-  float g = m * galaxy(base.rgb);
+  if (m >= 0.004) {
+    vec2 drift = vec2(t * 0.018, t * 0.004);
+    // only the galaxy parts move, white strands inside the mask stay put
+    float g = m * galaxy(base.rgb);
 
-  // drifting domain warped cloud field, independent of the image so nothing gets dragged along
-  vec2 q = vec2(fbm(p * 1.8 + drift), fbm(p * 1.8 + vec2(5.2, 1.3) - drift * 0.6));
-  vec2 r = vec2(fbm(p * 1.8 + 2.6 * q + vec2(1.7, 9.2) + t * 0.035), fbm(p * 1.8 + 2.6 * q + vec2(8.3, 2.8) - t * 0.03));
-  float n = fbm(p * 2.4 + 2.2 * r + drift * 1.5);
+    // drifting domain warped cloud field, independent of the image so nothing gets dragged along
+    vec2 q = vec2(fbm(p * 1.6 + drift), fbm(p * 1.6 + vec2(5.2, 1.3) - drift * 0.6));
+    vec2 r = vec2(fbm(p * 1.6 + 2.4 * q + vec2(1.7, 9.2) + t * 0.03), fbm(p * 1.6 + 2.4 * q + vec2(8.3, 2.8) - t * 0.026));
+    float n = fbm(p * 2.2 + 2.0 * r + drift * 1.4);
+    float band = painted(n, 4.0);
 
-  // faint heat haze refraction, a few pixels at most and only between galaxy pixels
-  vec2 sp = uv + (r - 0.5) * 0.007 * g;
-  vec3 hz = texture2D(uImg, sp).rgb;
-  vec3 col = mix(base.rgb, hz, g * galaxy(hz) * texture2D(uMask, sp).r);
+    // faint heat haze refraction, a few pixels at most and only between galaxy pixels
+    vec2 sp = uv + (r - 0.5) * 0.006 * g;
+    vec3 hz = texture2D(uImg, sp).rgb;
+    col = mix(col, hz, g * galaxy(hz) * texture2D(uMask, sp).r);
 
-  // clouds of light and shadow rolling through the existing galaxy
-  col *= 1.0 + (n - 0.5) * 0.9 * g;
-  vec3 neb = nebula(n * 0.9 + r.x * 0.4 + t * 0.012);
-  col += neb * pow(smoothstep(0.35, 0.85, n), 2.0) * 0.45 * g;
+    // painted light and shadow rolling through the clouds
+    col *= 1.0 + (band - 0.5) * 0.7 * g;
+    vec3 neb = nebula(band * 0.8 + r.x * 0.35 + t * 0.01);
+    col += neb * pow(smoothstep(0.45, 0.9, band), 2.0) * 0.4 * g;
 
-  // slow hue drift on the colorful parts
-  float sat = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
-  float ang = (r.y - 0.5) * 1.6 + sin(t * 0.07) * 0.35;
-  col = mix(col, hueRotate(col, ang), smoothstep(0.05, 0.3, sat) * 0.7 * g);
+    // the bright pink and teal cores breathe
+    float sat = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
+    float lum = dot(col, vec3(0.299, 0.587, 0.114));
+    float breath = 0.5 + 0.5 * sin(t * 0.45 + r.y * 6.0);
+    col += col * smoothstep(0.25, 0.6, sat) * smoothstep(0.35, 0.75, lum) * breath * 0.35 * g;
 
-  float s = starLayer(p, 26.0, 0.16, 0.010, 0.0) + starLayer(p, 40.0, 0.22, 0.016, 3.7) + starLayer(p, 64.0, 0.30, 0.024, 9.1);
-  col += vec3(0.9, 0.95, 1.0) * s * (0.25 + 0.75 * g);
+    // a gentle shimmer that stays inside the banner's palette
+    float ang = (r.y - 0.5) * 0.7 + sin(t * 0.06) * 0.15;
+    col = mix(col, hueRotate(col, ang), smoothstep(0.05, 0.3, sat) * 0.6 * g);
 
-  gl_FragColor = vec4(mix(base.rgb, col, smoothstep(0.0, 0.6, m)), 1.0);
+    float s = starLayer(p, 26.0, 0.16, 0.010, 0.0) + starLayer(p, 40.0, 0.22, 0.016, 3.7) + starLayer(p, 64.0, 0.30, 0.024, 9.1);
+    col += vec3(0.92, 0.94, 1.0) * s * (0.25 + 0.75 * g);
+    col += vec3(1.0, 0.96, 1.0) * sparkleLayer(p, 150.0, 0.18, 4.2) * g;
+    col = mix(base.rgb, col, smoothstep(0.0, 0.6, m));
+  }
+
+  if (mk.g >= 0.004) {
+    float mo = moteLayer(p, 70.0, 0.22, 1.9) + moteLayer(p, 110.0, 0.3, 6.4) * 0.7;
+    float sk = sparkleLayer(p, 220.0, 0.16, 8.8);
+    col += (vec3(0.78, 0.68, 1.0) * mo + vec3(1.0, 0.97, 1.0) * sk * 0.8) * mk.g;
+  }
+
+  gl_FragColor = vec4(col, 1.0);
 }`
 
 export interface HeroOptions {

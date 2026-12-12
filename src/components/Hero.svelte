@@ -20,9 +20,9 @@
     return startHero(canvas, {
       sources: [
         { src: bannerSmall, width: 1600 },
-        { src: banner, width: 2915 },
+        { src: banner, width: 2918 },
       ],
-      aspect: 2915 / 1536,
+      aspect: 2918 / 1638,
       mask,
       focus,
       reduced: () => motion.matches,
@@ -56,9 +56,9 @@
   <div class="art">
     <img
       src={bannerSmall}
-      srcset="{bannerSmall} 1600w, {banner} 2915w"
+      srcset="{bannerSmall} 1600w, {banner} 2918w"
       sizes="(max-aspect-ratio: 9/10) 240vh, 100vw"
-      alt="A girl with long white hair that dissolves into a galaxy"
+      alt="A girl in a silver circlet whose long white hair opens onto a painted galaxy"
       fetchpriority="high"
     />
     <canvas bind:this={canvas} class:live aria-hidden="true"></canvas>
